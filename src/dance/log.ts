@@ -1,38 +1,26 @@
-import { useEffect, useRef } from 'react'
 import { db as appDb, type AppDB } from '../data/db'
-import { newId } from '../data/importFile'
 import { dayKey } from '../motivation/weeks'
 import type { PracticeLog } from './types'
 
-/** En dessous, on a juste ouvert l'écran. */
-const MIN_SEC = 15
+/** Dix minutes de danse dans la journée comptent comme une séance. */
+export const DANCE_GOAL_SEC = 600
+export const DANCE_WORKOUT_ID = 'danse'
 
-/** Note le temps vraiment passé à répéter, à chaque arrêt de la lecture. */
-export function usePracticeLog(choreoId: string, playing: boolean, loops: number): void {
-  const log = useRef<PracticeLog | null>(null)
-  const loopsRef = useRef(loops)
-  useEffect(() => { loopsRef.current = loops })
-  useEffect(() => {
-    if (!playing) return
-    const t0 = Date.now()
-    log.current ??= { id: newId(), choreoId, startedAt: new Date().toISOString(), activeSec: 0, loops: 0 }
-    const l = log.current
-    return () => {
-      l.activeSec += (Date.now() - t0) / 1000
-      l.loops = Math.max(l.loops, loopsRef.current)
-      if (l.activeSec >= MIN_SEC) void appDb.practiceLogs.put({ ...l, activeSec: Math.round(l.activeSec) })
-    }
-  }, [playing, choreoId])
-}
+/** Secondes dansées ce jour-là, toutes chorés confondues. */
+export const secondsOn = (logs: PracticeLog[], day: string) => logs.filter((l) => dayKey(new Date(l.startedAt)) === day).reduce((n, l) => n + l.activeSec, 0)
 
-/** Minutes dansées ce jour-là, toutes chorés confondues. */
-export const minutesOn = (logs: PracticeLog[], day: string) => Math.round(logs.filter((l) => dayKey(new Date(l.startedAt)) === day).reduce((n, l) => n + l.activeSec, 0) / 60)
-
-export const DANCE_LABEL = 'Danse'
-/** Une seule activité « Danse » par jour : la noter de nouveau met sa durée à jour. */
-export async function noteDance(day: string, minutes: number, d: AppDB = appDb): Promise<void> {
-  await d.transaction('rw', d.activities, async () => {
-    const found = (await d.activities.where('date').equals(day).toArray()).find((a) => a.label === DANCE_LABEL)
-    await d.activities.put({ createdAt: new Date().toISOString(), ...found, id: found?.id ?? newId(), date: day, label: DANCE_LABEL, durationMin: Math.max(1, minutes) })
+/**
+ * Inscrit la danse du jour dans le journal des séances dès que les dix minutes y sont, puis met sa durée à jour.
+ * Une seule séance « danse » par jour : même identifiant sur tous les appareils. Rend vrai la première fois.
+ */
+export async function countDance(day: string, now = new Date(), d: AppDB = appDb): Promise<boolean> {
+  return d.transaction('rw', d.practiceLogs, d.sessionLogs, async () => {
+    const mine = (await d.practiceLogs.toArray()).filter((l) => dayKey(new Date(l.startedAt)) === day).sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    const activeSec = Math.round(secondsOn(mine, day))
+    if (activeSec < DANCE_GOAL_SEC) return false
+    const id = `danse-${day}`
+    const old = await d.sessionLogs.get(id)
+    await d.sessionLogs.put({ id, workoutId: DANCE_WORKOUT_ID, startedAt: old?.startedAt ?? mine[0]!.startedAt, endedAt: now.toISOString(), activeSec, plannedSec: DANCE_GOAL_SEC, extensions: 0, isExpress: false, counted: true })
+    return !old
   })
 }

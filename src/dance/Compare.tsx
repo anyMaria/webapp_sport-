@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, ChevronLeft, Columns2, Flag, Layers2, Music, Pause, Play, RotateCcw, Star, Trash2, TrianglesCenterlineDashedVertical, Volume2, VolumeX } from 'lucide-react'
+import { Camera, ChevronLeft, Columns2, Flag, Layers2, Maximize2, Music, Scan, Pause, Play, RotateCcw, Star, Trash2, TrianglesCenterlineDashedVertical, Volume2, VolumeX } from 'lucide-react'
 import { Screen } from '../app/Screen'
 import { setAudioSession, unlockAudio } from '../audio/beep'
 import { db } from '../data/db'
@@ -10,13 +10,16 @@ import { useWakeLock } from '../player/useWakeLock'
 import { Button, IconButton } from '../ui/Button'
 import { MissingFile, useEverywhere } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
-import { correction } from './follow'
+import { onPausePlayers, useDancing } from './clock'
+import { Follower } from './follow'
+import { FullBar, useFull } from './Full'
 import { initPractice, practice, type PracticePart } from './practice'
 import { PracticeVideo } from './PracticeVideo'
 import { addMark, deleteTake, MARK_KINDS, MARK_LABEL, setMarkState, takeName, type MarkKind } from './takes'
 import { rangeOfTake, takeOfRef } from './time'
 import type { DancePart, DanceVideo, Mark, Take, Track } from './types'
 import { useMusic } from './useMusic'
+import { WorkoutChip } from './Workout'
 import s from '../app/app.module.css'
 import ui from '../ui/ui.module.css'
 import c from './dance.module.css'
@@ -53,6 +56,7 @@ function useTakeFollow({ mineRef, teacher, url, take, playing, rate }: { mineRef
     const base = rate / take.rate
     let lag = 0.12
     let jumpAt: number | null = null
+    const follower = new Follower()
     v.defaultPlaybackRate = base
     v.playbackRate = base
     const id = window.setInterval(() => {
@@ -67,7 +71,7 @@ function useTakeFollow({ mineRef, teacher, url, take, playing, rate }: { mineRef
         if (Math.abs(v.currentTime - target) > 0.03) v.currentTime = target
         return
       }
-      const fix = correction((v.currentTime - target) / base, base)
+      const fix = follower.step((v.currentTime - target) / base, base)
       if (fix.kind === 'jump') { jumpAt = performance.now(); v.currentTime = target + lag * base }
       else if (Math.abs(v.playbackRate - fix.rate) > 0.005) v.playbackRate = fix.rate
       if (v.paused) void v.play().catch(() => undefined)
@@ -112,6 +116,10 @@ function Duo({ take, video, parts, marks, tracks }: { take: Take; video: DanceVi
   const ready = !!url && !!mine.url && (!withMusic || music.ready)
   const playing = st.status === 'playing'
   useWakeLock(playing)
+  useDancing(take.choreoId, playing)
+  // On regarde d'abord : la comparaison s'ouvre en grand, les réglages sont derrière « Voir les réglages ».
+  const [full, setFull] = useFull(true)
+  const [whole, setWhole] = useState(false)
 
   const musicOffset = music.offset
   const teacherAt = () => (withMusic && playing ? range.startSec + musicOffset() : teacherEl.current?.currentTime ?? range.startSec)
@@ -127,7 +135,8 @@ function Duo({ take, video, parts, marks, tracks }: { take: Take; video: DanceVi
   useEffect(() => {
     const onHide = () => { if (document.visibilityState === 'hidden') send({ type: 'PAUSE' }) }
     document.addEventListener('visibilitychange', onHide)
-    return () => document.removeEventListener('visibilitychange', onHide)
+    const off = onPausePlayers(() => send({ type: 'PAUSE' }))
+    return () => { document.removeEventListener('visibilitychange', onHide); off() }
   }, [])
 
   const unlock = () => {
@@ -159,23 +168,47 @@ function Duo({ take, video, parts, marks, tracks }: { take: Take; video: DanceVi
   const shown = marks.filter((m) => m.refSec >= range.startSec - 0.5 && m.refSec <= range.endSec + 0.5 && (m.state === 'open' || m.takeId === take.id))
   const pick = (on: boolean) => [c.pick, on ? c.pickOn : ''].join(' ')
 
+  const speeds = (
+    <div className={c.group} role="group" aria-label="Vitesse">
+      <span className={ui.label}>Vitesse</span>
+      <div className={c.four}>{SPEEDS.map((r) => <button key={r} type="button" className={pick(st.rate === r)} aria-pressed={st.rate === r} onClick={() => send({ type: 'SET_RATE', rate: r })}>{fmt(r)}x</button>)}</div>
+    </div>
+  )
+  const markForm = (
+    <div className={c.box} role="group" aria-label="Marquer une erreur">
+      <strong style={{ paddingTop: 8 }}>Erreur à {formatTime(range.startSec + offset)}</strong>
+      <div className={c.two}>{MARK_KINDS.map((k) => <button key={k} type="button" className={pick(kind === k)} aria-pressed={kind === k} onClick={() => setKind(k)}>{MARK_LABEL[k]}</button>)}</div>
+      <label className={c.noteField}>Note (facultatif)<input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} /></label>
+      <div className={[s.actions, c.boxBody].join(' ')} style={{ flexDirection: 'row' }}>
+        <Button variant="primary" onClick={() => void saveMark()}>Enregistrer</Button>
+        <Button onClick={() => setMarking(false)}>Annuler</Button>
+      </div>
+    </div>
+  )
+
   return (
-    <main className={c.practice}>
+    <main className={[c.practice, full ? c.full : ''].join(' ')}>
       <div className={[c.stage, over ? c.over : c.side].join(' ')}>
         <div className={c.half}>
-          <PracticeVideo videoRef={teacherEl} cursorRef={cursor} url={url} ranges={ranges} run={st.run} playing={playing} rate={st.rate} muted={sound !== 'video'} mirrored={video.mirrored} follow={withMusic ? music.position : undefined} onLoopEnd={() => send({ type: 'LOOP_END' })} onStopped={() => send({ type: 'PAUSE' })} />
+          <PracticeVideo videoRef={teacherEl} cursorRef={cursor} url={url} ranges={ranges} run={st.run} playing={playing} rate={st.rate} muted={sound !== 'video'} mirrored={video.mirrored} fill={!whole && video.width > video.height} follow={withMusic ? music.position : undefined} onLoopEnd={() => send({ type: 'LOOP_END' })} onStopped={() => send({ type: 'PAUSE' })} />
           <span className={c.who}>Prof</span>
         </div>
         <div className={c.half} style={over ? { opacity: blend } : undefined}>
-          <video ref={mineEl} className={flip ? c.mirrored : ''} src={mine.url ?? undefined} muted playsInline preload="auto" disablePictureInPicture aria-label={flip ? 'Ma prise, en miroir' : 'Ma prise'} />
+          <video ref={mineEl} className={[flip ? c.mirrored : '', whole ? '' : c.vert].join(' ')} src={mine.url ?? undefined} muted playsInline preload="auto" disablePictureInPicture aria-label={flip ? 'Ma prise, en miroir' : 'Ma prise'} />
           <span className={[c.who, c.whoMe].join(' ')}>Moi</span>
         </div>
+        {full && (
+          <FullBar playing={playing} ready={ready} offset={offset} total={total} rates={SPEEDS} rate={st.rate} onToggle={toggle} onSeek={seekTo} onRate={(rate) => send({ type: 'SET_RATE', rate })} onExit={() => setFull(false)} exitLabel="Voir les réglages" above={marking && markForm}>
+            {!marking && <Button variant="primary" onClick={startMark}><Flag size={20} aria-hidden="true" />Erreur</Button>}
+          </FullBar>
+        )}
       </div>
 
       <div className={c.panel}>
         <div className={c.panelHead}>
           <IconButton label="Retour à la choré" onClick={() => nav(back)}><ChevronLeft size={24} aria-hidden="true" /></IconButton>
-          <div style={{ flex: 1, minWidth: 0 }}><h1>{name}</h1><p className={s.sub}>Filmée à {fmt(take.rate)}x · {formatTime(take.durationSec)}</p></div>
+          <div style={{ flex: 1, minWidth: 96 }}><h1>{name}</h1><p className={s.sub}>Filmée à {fmt(take.rate)}x · {formatTime(take.durationSec)}</p></div>
+          <WorkoutChip choreoId={take.choreoId} />
           <IconButton label={take.favorite ? 'Retirer des favorites' : 'Garder en favorite'} aria-pressed={take.favorite} onClick={() => void db.takes.update(take.id, { favorite: !take.favorite })}><Star size={22} fill={take.favorite ? 'currentColor' : 'none'} aria-hidden="true" /></IconButton>
         </div>
 
@@ -193,19 +226,11 @@ function Duo({ take, video, parts, marks, tracks }: { take: Take; video: DanceVi
           <IconButton label="Recommencer" onClick={() => { if (!playing) unlock(); send({ type: 'RESTART' }) }}><RotateCcw size={22} aria-hidden="true" /></IconButton>
           <button type="button" className={c.play} disabled={!ready} aria-label={playing ? 'Pause' : 'Lecture'} onClick={toggle}>{playing ? <Pause size={34} aria-hidden="true" /> : <Play size={34} aria-hidden="true" />}</button>
         </div>
+        {speeds}
+        <Button onClick={() => setFull(true)}><Maximize2 size={20} aria-hidden="true" />Plein écran</Button>
         {withMusic && !music.ready && <p role={music.error ? 'alert' : 'status'} className={[s.msg, music.error ? s.msgErr : ''].join(' ')}>{music.error ?? 'Préparation de la musique…'}</p>}
 
-        {marking ? (
-          <div className={c.box} role="group" aria-label="Marquer une erreur">
-            <strong style={{ paddingTop: 8 }}>Erreur à {formatTime(range.startSec + offset)}</strong>
-            <div className={c.two}>{MARK_KINDS.map((k) => <button key={k} type="button" className={pick(kind === k)} aria-pressed={kind === k} onClick={() => setKind(k)}>{MARK_LABEL[k]}</button>)}</div>
-            <label className={c.noteField}>Note (facultatif)<input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} /></label>
-            <div className={[s.actions, c.boxBody].join(' ')} style={{ flexDirection: 'row' }}>
-              <Button variant="primary" onClick={() => void saveMark()}>Enregistrer</Button>
-              <Button onClick={() => setMarking(false)}>Annuler</Button>
-            </div>
-          </div>
-        ) : <Button variant="primary" onClick={startMark}><Flag size={20} aria-hidden="true" />Marquer une erreur</Button>}
+        {marking ? markForm : <Button variant="primary" onClick={startMark}><Flag size={20} aria-hidden="true" />Marquer une erreur</Button>}
 
         {shown.length > 0 && (
           <div className={c.group} role="group" aria-label="Erreurs marquées">
@@ -232,12 +257,8 @@ function Duo({ take, video, parts, marks, tracks }: { take: Take; video: DanceVi
             <button type="button" className={pick(video.mirrored)} aria-pressed={video.mirrored} onClick={() => void db.danceVideos.update(video.id, { mirrored: !video.mirrored })}><TrianglesCenterlineDashedVertical size={20} aria-hidden="true" />Prof</button>
             <button type="button" className={pick(flip)} aria-pressed={flip} onClick={() => setFlip(!flip)}><TrianglesCenterlineDashedVertical size={20} aria-hidden="true" />Moi</button>
           </div>
+          <button type="button" className={pick(whole)} aria-pressed={whole} onClick={() => setWhole(!whole)}><Scan size={20} aria-hidden="true" />Voir l'image entière</button>
           {over && <label className={c.line}><span>Prof</span><input type="range" className={c.seek} min={0} max={1} step={0.05} value={blend} aria-label="Transparence entre le prof et moi" onChange={(e) => setBlend(Number(e.target.value))} /><span>Moi</span></label>}
-        </div>
-
-        <div className={c.group} role="group" aria-label="Vitesse">
-          <span className={ui.label}>Vitesse</span>
-          <div className={c.four}>{SPEEDS.map((r) => <button key={r} type="button" className={pick(st.rate === r)} aria-pressed={st.rate === r} onClick={() => send({ type: 'SET_RATE', rate: r })}>{fmt(r)}x</button>)}</div>
         </div>
 
         <div className={c.group} role="group" aria-label="Son">

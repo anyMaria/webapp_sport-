@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { correction, loopError } from '../../dance/follow'
+import { Follower, loopError } from '../../dance/follow'
 import { LoopPlayer } from '../../dance/loopPlayer'
 import { Btn, Log, TestCard, useLog } from '../ui'
 import { takeOver } from './exclusive'
@@ -55,6 +55,7 @@ export function D3Pair({ video, music }: { video: string | null; music: Blob | n
       // Temps que met la vidéo à sauter, appris au fur et à mesure pour viser un peu plus loin.
       let lag = 0.12
       let jumpAt: number | null = null
+      const follower = new Follower()
       timer = window.setInterval(() => {
         const at = p.position()
         if (!at) return
@@ -68,10 +69,11 @@ export function D3Pair({ video, music }: { video: string | null; music: Blob | n
         if (el.paused) void el.play().catch(() => undefined)
         const err = loopError(el.currentTime, at.sec, len) / r
         drifts.push(Math.abs(err) * 1000)
-        const fix = correction(err, r)
+        const fix = follower.step(err, r)
         // Après le raccord, la vidéo a dépassé la fin de l'extrait : elle revient toujours au début par un saut.
         if (fix.kind === 'jump' || el.currentTime > len + 0.02) {
           jumps++
+          follower.reset()
           jumpAt = performance.now()
           el.currentTime = (at.sec + lag * r) % len
         } else if (Math.abs(el.playbackRate - fix.rate) > 0.005) el.playbackRate = fix.rate

@@ -7,8 +7,8 @@ const TYPES = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm']
 
 export const canFilm = () => !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined'
 
-/** Caméra avant, sans micro : sur iPad, ouvrir le micro baisserait le volume de la musique. */
-export const openCamera = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+/** Caméra avant, sans micro : sur iPad, ouvrir le micro baisserait le volume de la musique. En haute définition, car l'app n'en montre que le milieu, à la verticale. */
+export const openCamera = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false })
 
 export function cameraError(e: unknown): string {
   const name = (e as Error).name
@@ -30,7 +30,7 @@ export interface Recording {
 /** Filme en écrivant dans le stockage au fur et à mesure : une longue prise ne remplit pas la mémoire. */
 export async function record(stream: MediaStream, onFail: (e: Error) => void): Promise<Recording> {
   const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t))
-  const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2_500_000 })
+  const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_500_000 })
   const mime = (rec.mimeType || mimeType || 'video/mp4').split(';')[0]!
   const opfsPath = `${newId()}.${mime.includes('webm') ? 'webm' : 'mp4'}`
   const out = await openFileWriter(opfsPath)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import { correction, loopError } from './follow'
+import { Follower, loopError } from './follow'
 import { fromOffset, toOffset, totalSec, type Range } from './practice'
 import c from './dance.module.css'
 
@@ -10,7 +10,7 @@ const seek = (v: HTMLVideoElement, t: number) => { if (v.readyState >= 1) v.curr
  * Lit une suite de passages, puis prévient. Un seul élément vidéo, gardé d'une partie à l'autre : Safari l'autorise à jouer
  * avec le son après la première touche, un élément neuf ne le serait pas.
  */
-export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, rate, muted, mirrored, follow, onLoopEnd, onStopped }: {
+export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, rate, muted, mirrored, fill = false, follow, onLoopEnd, onStopped }: {
   videoRef: RefObject<HTMLVideoElement | null>
   /** Passage en cours dans `ranges`, partagé avec la barre de position. */
   cursorRef: RefObject<number>
@@ -22,6 +22,8 @@ export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, 
   rate: number
   muted: boolean
   mirrored: boolean
+  /** Image large recadrée à la verticale, pour remplir sa moitié d'écran. */
+  fill?: boolean
   /** Avec sa musique : où elle en est dans l'extrait (null : pas encore partie). La vidéo la suit et ne boucle plus d'elle-même. */
   follow?: () => { offset: number; rate: number } | null
   onLoopEnd: () => void
@@ -57,6 +59,7 @@ export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, 
     // Temps que met la vidéo à sauter, appris au fur et à mesure pour viser un peu plus loin.
     let lag = 0.12
     let jumpAt: number | null = null
+    const follower = new Follower()
     let stopped = false
     const start = () => void v.play().catch((e: Error) => { if (!stopped && e.name !== 'AbortError') latest.current.onStopped() })
     start()
@@ -70,13 +73,16 @@ export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, 
       cursorRef.current = index
       const r = list[index]!
       const err = loopError(toOffset(list, v.currentTime), at.offset, total) / at.rate
-      const fix = correction(err, at.rate)
-      const outside = v.currentTime > r.endSec + 0.02 || v.currentTime < r.startSec - 0.25
-      if (fix.kind === 'jump' || outside || v.ended) {
+      // Un peu en avance sur la fin : la musique va repartir, un seul saut suffit.
+      const closing = r.endSec - t < 0.15 && v.currentTime < r.endSec + 0.3
+      const outside = (v.currentTime > r.endSec + 0.02 && !closing) || v.currentTime < r.startSec - 0.25
+      const fix = follower.step(err, at.rate)
+      if (fix.kind === 'jump' || outside || (v.ended && !closing)) {
+        follower.reset()
         jumpAt = performance.now()
         v.currentTime = Math.min(r.endSec, t + lag * at.rate)
       } else if (Math.abs(v.playbackRate - fix.rate) > 0.005) v.playbackRate = fix.rate
-      if (v.paused) start()
+      if (v.paused && !v.ended) start()
     }, 100)
     return () => { stopped = true; window.clearInterval(id); v.pause(); v.playbackRate = v.defaultPlaybackRate }
   }, [following, playing, url, cursorRef, videoRef])
@@ -107,7 +113,7 @@ export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, 
   return (
     <video
       ref={videoRef}
-      className={mirrored ? c.mirrored : ''}
+      className={[mirrored ? c.mirrored : '', fill ? c.vert : ''].join(' ')}
       src={url ?? undefined}
       playsInline
       preload="auto"

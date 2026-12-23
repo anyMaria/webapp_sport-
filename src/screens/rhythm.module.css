@@ -18,7 +18,7 @@
 .time { font-family: var(--font-title); font-weight: 600; font-size: 56px; background: transparent; border: none; color: var(--text); padding: 0; letter-spacing: -1px; width: 100%; font-variant-numeric: tabular-nums; }
 .monthBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .monthName { font-family: var(--font-title); font-size: 22px; text-transform: capitalize; }
-.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .gridHead { text-align: center; font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .cell { aspect-ratio: 1; max-height: 52px; border-radius: 12px; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 15px; font-variant-numeric: tabular-nums; }
 .cellPad { border-color: transparent; }
@@ -34,3 +34,4 @@
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: 44px; padding: 0 16px; border-radius: var(--radius-s); border: 2px solid var(--border); background: transparent; color: var(--text); font-weight: 600; font-size: 14px; cursor: pointer; }
 .chipOn { background: var(--text); border-color: var(--text); color: var(--on-accent); }
+@media (max-width: 500px) { .card { padding: 20px 16px; min-width: 0; } .grid, .dayRow { gap: 4px; } .dayBtn { min-width: 0; } }

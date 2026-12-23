@@ -12,12 +12,14 @@ import { useWakeLock } from '../player/useWakeLock'
 import { Button, IconButton } from '../ui/Button'
 import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
+import { useDancing } from './clock'
 import { sortParts } from './data'
 import { initPractice, type PracticeState } from './practice'
 import { PracticeVideo } from './PracticeVideo'
 import { cameraError, canFilm, MAX_TAKE_SEC, openCamera, record, type Recording } from './recorder'
 import type { DancePart, DanceVideo, Take, Track } from './types'
 import { useMusic } from './useMusic'
+import { WorkoutChip } from './Workout'
 import s from '../app/app.module.css'
 import ui from '../ui/ui.module.css'
 import c from './dance.module.css'
@@ -93,6 +95,7 @@ function FilmScreen({ choreoId, videos, parts, tracks, volume, partId }: { chore
   const ready = !!url && (sound !== 'music' || music.ready)
   const lengthSec = (passage.endSec - passage.startSec) / rate
   useWakeLock(step === 'count' || step === 'rec')
+  useDancing(choreoId, step === 'count' || step === 'rec')
 
   const closeCamera = () => {
     stream.current?.getTracks().forEach((t) => t.stop())
@@ -228,37 +231,43 @@ function FilmScreen({ choreoId, videos, parts, tracks, volume, partId }: { chore
 
   const live = step === 'idle' || step === 'count' || step === 'rec' || step === 'saving'
   const busy = step === 'count' || step === 'rec' || step === 'saving'
+  const canEnd = step === 'rec' && elapsed > 2
+  const stopOrCancel = () => (canEnd ? finishRef.current() : cancel())
   const pick = (on: boolean) => [c.pick, on ? c.pickOn : ''].join(' ')
 
   return (
-    <main className={c.practice}>
-      <div className={c.stage}>
-        <video ref={view} className={c.mirrored} muted playsInline autoPlay aria-label="Ma caméra" style={{ visibility: live ? 'visible' : 'hidden' }} />
-        <div className={[c.inset, teacher ? '' : c.insetOff].join(' ')}>
-          <PracticeVideo videoRef={teacherEl} cursorRef={cursor} url={url} ranges={ranges} run={run} playing={step === 'rec'} rate={rate} muted={sound !== 'video'} mirrored={video.mirrored} follow={sound === 'music' ? music.position : undefined} onLoopEnd={() => finishRef.current()} onStopped={() => cancel('La lecture s’est arrêtée. Recommence la prise.')} />
+    <main className={[c.practice, busy ? c.full : ''].join(' ')}>
+      <div className={[c.stage, teacher ? c.side : ''].join(' ')}>
+        <div className={[c.half, teacher ? '' : c.away].join(' ')}>
+          <PracticeVideo videoRef={teacherEl} cursorRef={cursor} url={url} ranges={ranges} run={run} playing={step === 'rec'} rate={rate} muted={sound !== 'video'} mirrored={video.mirrored} fill={video.width > video.height} follow={sound === 'music' ? music.position : undefined} onLoopEnd={() => finishRef.current()} onStopped={() => cancel('La lecture s’est arrêtée. Recommence la prise.')} />
+          <span className={c.who}>Prof</span>
+        </div>
+        <div className={[c.half, teacher ? '' : c.alone].join(' ')}>
+          <video ref={view} className={[c.mirrored, c.vert].join(' ')} muted playsInline autoPlay aria-label="Ma caméra" style={{ visibility: live ? 'visible' : 'hidden' }} />
+          <span className={[c.who, c.whoMe].join(' ')}>Moi</span>
         </div>
         {!live && (
           <div className={c.cameraOff}>
             <Camera size={56} aria-hidden="true" />
-            <p>Pose ton iPad ou ton téléphone debout, recule, et vérifie qu'on te voit en entier.</p>
+            <p>Pose ton iPad ou ton téléphone debout ou couché, recule, et vérifie qu'on te voit en entier. L'image est toujours verticale.</p>
             <Button variant="primary" disabled={step === 'asking'} onClick={() => void openView()}><Camera size={22} aria-hidden="true" />Allumer la caméra</Button>
             {error && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{error}</p>}
           </div>
         )}
         {step === 'count' && <div className={c.countdown}><strong>{left}</strong><span>{passage.name}</span></div>}
         {step === 'rec' && <span className={c.recBadge} role="status">Ça filme · {formatTime(elapsed)} sur {formatTime(Math.min(MAX_TAKE_SEC, lengthSec))}</span>}
+        {(step === 'count' || step === 'rec') && <Button variant="danger" className={c.stop} onClick={stopOrCancel}><Square size={22} fill="currentColor" aria-hidden="true" />{canEnd ? 'Terminer' : 'Annuler'}</Button>}
         {step === 'saving' && <div className={c.countdown}><span role="status">Enregistrement…</span></div>}
       </div>
 
       <div className={c.panel}>
         <div className={c.panelHead}>
           <IconButton label="Retour à la choré" onClick={() => nav(`/danse/${choreoId}`)}><ChevronLeft size={24} aria-hidden="true" /></IconButton>
-          <div style={{ minWidth: 0 }}><h1>Me filmer</h1><p className={s.sub}>{passage.name} · {formatTime(lengthSec)}</p></div>
+          <div style={{ flex: 1, minWidth: 96 }}><h1>Me filmer</h1><p className={s.sub}>{passage.name} · {formatTime(lengthSec)}</p></div>
+          <WorkoutChip choreoId={choreoId} />
         </div>
 
-        {busy
-          ? <Button variant="danger" className={c.big} disabled={step === 'saving'} onClick={() => (step === 'rec' && elapsed > 2 ? finishRef.current() : cancel())}><Square size={22} aria-hidden="true" />{step === 'rec' && elapsed > 2 ? 'Terminer' : 'Annuler'}</Button>
-          : <Button variant="primary" className={c.big} disabled={step !== 'idle' || !ready} onClick={start}><Camera size={24} aria-hidden="true" />Filmer</Button>}
+        <Button variant="primary" className={c.big} disabled={step !== 'idle' || !ready} onClick={start}><Camera size={24} aria-hidden="true" />Filmer</Button>
         {step === 'idle' && error && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{error}</p>}
         {step === 'off' && <p className={s.empty}>Allume d'abord la caméra. Rien n'est envoyé sur Internet, et le micro reste coupé.</p>}
         {sound === 'music' && !music.ready && <p role={music.error ? 'alert' : 'status'} className={[s.msg, music.error ? s.msgErr : ''].join(' ')}>{music.error ?? 'Préparation de la musique…'}</p>}
@@ -290,7 +299,7 @@ function FilmScreen({ choreoId, videos, parts, tracks, volume, partId }: { chore
             </div>
           </>
         )}
-        <button type="button" className={pick(teacher)} aria-pressed={teacher} onClick={() => setTeacher(!teacher)}><Eye size={20} aria-hidden="true" />Voir le prof en petit</button>
+        <button type="button" className={pick(teacher)} aria-pressed={teacher} onClick={() => setTeacher(!teacher)}><Eye size={20} aria-hidden="true" />Voir le prof à côté</button>
       </div>
     </main>
   )

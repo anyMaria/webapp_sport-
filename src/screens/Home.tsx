@@ -12,6 +12,7 @@ import { weekDays, weekStatusLine } from '../motivation/streak'
 import { dayKey } from '../motivation/weeks'
 import { streakMessage, useMotivation } from '../motivation/useMotivation'
 import { originText, type Exercise, type VideoSource, type Workout } from '../data/types'
+import { DANCE_WORKOUT_ID } from '../dance/log'
 import { SyncNotice } from '../sync/SyncNotice'
 import { APP_NAME } from '../lib/constants'
 import { useVideoStats } from '../data/useVideoStats'
@@ -38,7 +39,7 @@ export function Home() {
   const srcById = useMemo(() => new Map(sources.map((s) => [s.id, s])), [sources])
 
   // Séance du jour : celle choisie pour le créneau, sinon la dernière utilisée, sinon la plus récente.
-  const lastUsedId = [...logs].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]?.workoutId
+  const lastUsedId = logs.filter((l) => l.workoutId !== DANCE_WORKOUT_ID).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]?.workoutId
   const today = workouts.find((w) => w.id === settings.slotWorkoutId) ?? workouts.find((w) => w.id === lastUsedId) ?? workouts[0]
   const expressWorkout = workouts.find((w) => w.isExpress)
   const expressSec = expressWorkout

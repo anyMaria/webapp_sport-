@@ -264,3 +264,6 @@ Les postures pourront venir plus tard : les prises et les temps de référence c
 - [Tarifs R2](https://developers.cloudflare.com/r2/pricing), [adresses signées R2](https://developers.cloudflare.com/r2/api/s3/presigned-urls/), [compatibilité S3 de R2](https://developers.cloudflare.com/r2/api/s3/api/)
 - [Bug WebKit 236219](https://bugs.webkit.org/show_bug.cgi?id=236219) (volume pendant la capture du micro)
 - [Règles de stockage de WebKit](https://webkit.org/?p=14403)
+
+## Première relecture (23/12/2026)
+Construit : vidéo sans à-coups avec la musique, lecteur de musique, prise et comparaison à la verticale côte à côte sur tout l'écran, plein écran avec ralenti, séance de danse de 10 minutes qui compte et donne sa pochette. Détails dans `decisions.md`, lignes « Relecture 1 ». À vérifier sur l'iPad.

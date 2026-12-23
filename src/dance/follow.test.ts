@@ -1,20 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { correction, loopError } from './follow'
+import { Follower, loopError } from './follow'
 
-describe('correction', () => {
-  it('ne touche à rien quand la vidéo est calée', () => expect(correction(0.005, 0.75)).toEqual({ kind: 'rate', rate: 0.75 }))
-  it('ralentit une vidéo en avance, accélère une vidéo en retard', () => {
-    const ahead = correction(0.08, 1)
-    const late = correction(-0.08, 1)
-    expect(ahead.kind === 'rate' && ahead.rate < 1).toBe(true)
-    expect(late.kind === 'rate' && late.rate > 1).toBe(true)
+/** Fait suivre la vidéo pendant `sec` secondes ; `noise` : tremblement des horloges. */
+function simulate(start: number, sec: number, noise = 0, base = 1) {
+  const f = new Follower()
+  let e = start
+  let rate = base
+  let changes = 0
+  let jumps = 0
+  let seed = 7
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5 }
+  for (let i = 0; i < sec * 10; i++) {
+    const fix = f.step(e + rnd() * noise, base)
+    if (fix.kind === 'jump') { jumps++; e = 0; continue }
+    if (Math.abs(fix.rate - rate) > 0.001) { rate = fix.rate; changes++ }
+    e += (rate / base - 1) * 0.1
+  }
+  return { e, changes, jumps, rate }
+}
+
+describe('Follower', () => {
+  it('laisse tranquille une vidéo calée, même si les horloges tremblent', () => expect(simulate(0.01, 60, 0.07)).toMatchObject({ changes: 0, jumps: 0, rate: 1 }))
+  it.each([0.2, -0.2, 0.08, -0.08])('referme un écart de %s s en une seule correction', (start) => {
+    const r = simulate(start, 6)
+    expect(Math.abs(r.e)).toBeLessThan(0.03)
+    expect(r).toMatchObject({ changes: 2, jumps: 0, rate: 1 })
   })
-  it('saute quand l’écart est grand', () => expect(correction(-0.5, 1)).toEqual({ kind: 'jump' }))
-  it('ramène un écart de 200 ms sous 30 ms en moins de 2 s', () => {
-    let e = -0.2
-    for (let i = 0; i < 20; i++) { const f = correction(e, 1); if (f.kind === 'rate') e += (f.rate - 1) * 0.1 }
-    expect(Math.abs(e)).toBeLessThan(0.03)
-  })
+  it('garde la vitesse choisie', () => expect(simulate(0.1, 6, 0.04, 0.5).rate).toBe(0.5))
+  it('saute une seule fois quand l’écart est grand', () => expect(simulate(-0.6, 10)).toMatchObject({ jumps: 1, changes: 0 }))
 })
 describe('loopError', () => {
   it('mesure au plus court autour du raccord', () => {

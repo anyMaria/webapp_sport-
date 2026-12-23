@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Plus } from 'lucide-react'
+import { Music, Plus } from 'lucide-react'
 import { Screen } from '../app/Screen'
 import { db } from '../data/db'
+import { formatTime } from '../import/segments'
 import { Thumb } from '../library/Thumb'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { SyncNotice } from '../sync/SyncNotice'
 import { createChoreo } from './data'
-import { Today } from './Today'
+import { WorkoutCard } from './Workout'
 import s from '../app/app.module.css'
 import f from '../screens/importScreen.module.css'
 import c from './dance.module.css'
@@ -28,6 +29,10 @@ export function Choreos() {
         const mine = parts.filter((p) => p.choreoId === choreo.id)
         return { choreo, thumbId: videos.find((v) => v.choreoId === choreo.id && v.thumbId)?.thumbId, total: mine.length, known: mine.filter((p) => p.level === 'known').length, todo: marks.filter((m) => m.choreoId === choreo.id).length }
       })
+  }, [])
+  const songs = useLiveQuery(async () => {
+    const [tracks, choreos, videos] = await Promise.all([db.tracks.orderBy('id').toArray(), db.choreos.toArray(), db.danceVideos.toArray()])
+    return tracks.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((track) => ({ track, choreo: choreos.find((x) => x.id === track.choreoId)?.title, thumbId: videos.find((v) => v.choreoId === track.choreoId && v.thumbId)?.thumbId }))
   }, [])
   if (!cards) return null
   const open = adding || cards.length === 0
@@ -55,7 +60,7 @@ export function Choreos() {
       ) : (
         <div className={s.actions}><Button variant="primary" onClick={() => setAdding(true)}><Plus size={22} aria-hidden="true" />Nouvelle choré</Button></div>
       )}
-      <Today />
+      <WorkoutCard />
       <div className={c.cards}>
         {cards.map(({ choreo, thumbId, total, known, todo }) => (
           <Link key={choreo.id} to={`/danse/${choreo.id}`} className={c.choreo}>
@@ -69,6 +74,18 @@ export function Choreos() {
           </Link>
         ))}
       </div>
+      {!!songs?.length && (
+        <Card title="Ma musique">
+          <div className={c.cards}>
+            {songs.map(({ track, choreo, thumbId }) => (
+              <Link key={track.id} to={`/danse/ecouter/${track.id}`} className={c.song}>
+                <span className={c.songCover}><Thumb key={thumbId} id={thumbId} className={c.songImg} /><Music size={20} aria-hidden="true" /></span>
+                <span className={c.choreoText}><b>{track.title}</b><span className={c.meta}>{[choreo, formatTime(track.durationSec)].filter(Boolean).join(' · ')}</span></span>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      )}
     </Screen>
   )
 }

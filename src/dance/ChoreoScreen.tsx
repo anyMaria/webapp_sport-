@@ -15,7 +15,7 @@ import { deleteChoreo, deleteDanceVideo, deleteTrack, importDanceVideo, importTr
 import { openChoreo } from '../sync/engine'
 import { FileState, useEverywhere } from '../sync/FileState'
 import { SyncNotice } from '../sync/SyncNotice'
-import { Today } from './Today'
+import { WorkoutCard } from './Workout'
 import { deleteTake, extraTakes, KEEP_TAKES, MARK_LABEL, setMarkState, takeName } from './takes'
 import type { DanceVideo, Track } from './types'
 import s from '../app/app.module.css'
@@ -102,7 +102,7 @@ export function ChoreoScreen() {
       {!canStore && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{NO_STORAGE}</p>}
       {musicErrors.map((e) => <p key={e} role="alert" className={[s.msg, s.msgErr].join(' ')}>{e}</p>)}
       <SyncNotice />
-      <Today />
+      <WorkoutCard choreoId={choreoId} />
       {marks.length > 0 && (
         <Card title={open.length ? `À retravailler · ${open.length}` : 'À retravailler'}>
           {open.length === 0 && <p className={s.empty}>Plus rien à reprendre. Filme-toi de nouveau quand tu veux.</p>}

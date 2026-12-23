@@ -19,15 +19,24 @@ const music = song(60)
 describe('calage automatique', () => {
   it('trouve où la vidéo commence dans la chanson, malgré le bruit de la salle', () => {
     const video = noisy(music.slice(17.36 * SR, 42 * SR), 0.03)
-    expect(Math.abs(findOffset(onsets(video, SR), onsets(music, SR))! - 17.36)).toBeLessThan(0.02)
+    expect(Math.abs(findOffset(onsets(video, SR), onsets(music, SR))!.offsetSec - 17.36)).toBeLessThan(0.02)
   })
   it('trouve aussi une chanson qui démarre après le début de la vidéo', () => {
     const video = new Float32Array(40 * SR)
     video.set(music.subarray(0, 34 * SR), 6 * SR)
-    expect(Math.abs(findOffset(onsets(noisy(video, 0.02), SR), onsets(music, SR))! + 6)).toBeLessThan(0.02)
+    expect(Math.abs(findOffset(onsets(noisy(video, 0.02), SR), onsets(music, SR))!.offsetSec + 6)).toBeLessThan(0.02)
+  })
+  it('propose quand même un passage quand la chanson se répète, en le disant', () => {
+    const bar = music.slice(0, 4 * SR)
+    const loop = new Float32Array(40 * SR)
+    for (let i = 0; i < 10; i++) loop.set(bar, i * 4 * SR)
+    const got = findOffset(onsets(loop.slice(8 * SR, 28 * SR), SR), onsets(loop, SR))!
+    expect(got.sure).toBe(false)
+    const off = got.offsetSec % 4
+    expect(Math.min(off, 4 - off)).toBeLessThan(0.02)
   })
   it('ne propose rien pour une autre chanson, ou un son trop court', () => {
     expect(findOffset(onsets(song(30), SR), onsets(music, SR))).toBeNull()
-    expect(findOffset(new Float32Array(ENV_RATE), onsets(music, SR))).toBeNull()
+    expect(findOffset([new Float32Array(ENV_RATE)], onsets(music, SR))).toBeNull()
   })
 })

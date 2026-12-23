@@ -103,8 +103,8 @@ function Match({ video, tracks, parts }: { video: DanceVideo; tracks: Track[]; p
     if (!videoSnd || !song) return
     const found = findOffset(onsets(videoSnd.samples, videoSnd.rate), onsets(song.samples, song.rate))
     if (found === null) { setNote("Pas trouvé tout seul : le son de la vidéo est trop différent de la chanson. Glisse la bande de la chanson."); return }
-    setShift(round(found - videoSnd.startSec))
-    setNote('Calage trouvé tout seul. Écoute, puis ajuste si besoin.')
+    setShift(round(found.offsetSec - videoSnd.startSec))
+    setNote(found.sure ? 'Calage trouvé tout seul. Écoute, puis ajuste si besoin.' : 'Calage proposé, mais la chanson se répète : écoute, et glisse-la si ce n’est pas le bon passage.')
   }
   // Première fois avec cette chanson : on propose tout de suite un calage.
   const guessed = useRef<string | null>(video.trackId === track.id && video.musicOffsetSec !== undefined ? track.id : null)

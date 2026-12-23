@@ -1,7 +1,7 @@
 import { db as appDb, type AppDB } from '../data/db'
 import { newId, storeVideoFile, titleOf } from '../data/importFile'
 import { removeVideoFile, writeVideoFile } from '../data/opfs'
-import { assertSpaceFor, friendlyWriteError } from '../data/space'
+import { friendlyWriteError } from '../data/space'
 import { keptSegments, type Segment } from '../import/segments'
 import { decodeTrack } from './decode'
 import type { Choreo, DancePart, DanceVideo, Level, MusicClip, Track } from './types'
@@ -65,7 +65,7 @@ export async function deleteDanceVideo(id: string, d: AppDB = appDb): Promise<vo
 
 /** Range une musique (fichier audio, ou vidéo dont on prend le son) dans la choré. Refuse ce que l'appareil ne sait pas lire. */
 export async function importTrack(choreoId: string, file: File): Promise<Track> {
-  await assertSpaceFor(file.size, 'cette musique')
+  // Pas d'estimation de la place libre ici : elle est souvent fausse, et une chanson est petite. L'écriture elle-même tranche.
   const { durationSec, peaks } = await decodeTrack(file)
   const id = newId()
   const ext = /\.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase() ?? 'audio'
@@ -74,7 +74,7 @@ export async function importTrack(choreoId: string, file: File): Promise<Track> 
     await writeVideoFile(file, track.opfsPath)
   } catch (e) {
     await removeVideoFile(track.opfsPath)
-    throw new Error(friendlyWriteError(e), { cause: e })
+    throw new Error(friendlyWriteError(e, 'cette musique'), { cause: e })
   }
   await appDb.tracks.put(track)
   return track

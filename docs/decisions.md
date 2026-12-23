@@ -143,3 +143,5 @@ Décisions prises par Claude Code quand le plan ne tranchait pas. Option la plus
 | D3 | Une musique appartient à une seule choré et disparaît avec elle. Pour deux chorés, on l'importe deux fois. Remplace la règle « gardée si une autre choré s'en sert » du plan. | Plus simple à comprendre et à supprimer. |
 | D3 | Le son ralenti est fabriqué deux secondes à l'avance (`musicPlayer.ts`) au lieu d'un extrait préparé d'un bloc. | Une chanson entière au ralenti prendrait trop de mémoire ; la vitesse change tout de suite. |
 | D3 | Pas de choix d'un extrait de musique partie par partie (`clipId`) : le calage de la vidéo suffit. À ajouter si une vidéo du professeur n'est pas au tempo de la chanson. | Option la plus simple. |
+| D3 | Une musique dure 10 minutes au plus, vérifié avant décodage. | Un mix de 55 minutes occupait 2,5 Go de mémoire et pouvait faire planter l'onglet. |
+| D3 | Stockage refusé par le navigateur (navigation privée) : message clair dès l'ouverture d'une choré, au lieu d'un message anglais « unknown transient reason (e.g. out of memory) ». | Retour de l'utilisatrice, 23/12/2026. |

@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Music, Play, Plus, Scissors, Trash2 } from 'lucide-react'
 import { Screen } from '../app/Screen'
 import { db } from '../data/db'
-import { formatBytes } from '../data/opfs'
+import { canStoreFiles, formatBytes } from '../data/opfs'
+import { NO_STORAGE } from '../data/space'
 import { formatTime } from '../import/segments'
 import { Thumb } from '../library/Thumb'
 import { Button, IconButton } from '../ui/Button'
@@ -27,6 +28,8 @@ export function ChoreoScreen() {
   const [musicBusy, setMusicBusy] = useState<string | null>(null)
   const [musicErrors, setMusicErrors] = useState<string[]>([])
   const [dropTrack, setDropTrack] = useState<Track | null>(null)
+  const [canStore, setCanStore] = useState(true)
+  useEffect(() => { void canStoreFiles().then(setCanStore) }, [])
   const [confirm, setConfirm] = useState<'choreo' | DanceVideo | null>(null)
   const data = useLiveQuery(async () => {
     const [choreo, videos, parts, tracks, clips] = await Promise.all([
@@ -82,6 +85,7 @@ export function ChoreoScreen() {
           ? <Button onClick={() => nav(`/danse/ecouter/${tracks[0]!.id}`)}><Music size={20} aria-hidden="true" />Musique seule</Button>
           : <Button disabled={!!musicBusy} onClick={() => musicInput.current?.click()}><Music size={20} aria-hidden="true" />Ajouter ma musique</Button>}
       </div>
+      {!canStore && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{NO_STORAGE}</p>}
       {musicErrors.map((e) => <p key={e} role="alert" className={[s.msg, s.msgErr].join(' ')}>{e}</p>)}
       <div className={c.cols}>
         <Card title="Vidéos du professeur">

@@ -1,7 +1,20 @@
 /** Accès aux fichiers vidéo dans OPFS. Les fichiers ne sont jamais lus en entier en mémoire. */
 export async function removeVideoFile(path: string): Promise<void> {
-  const root = await navigator.storage.getDirectory()
-  await root.removeEntry(path).catch(() => undefined)
+  try {
+    await (await navigator.storage.getDirectory()).removeEntry(path)
+  } catch {
+    /* fichier déjà absent, ou stockage refusé : rien à retirer */
+  }
+}
+
+/** Le navigateur accepte-t-il de ranger des fichiers ? Non en navigation privée. */
+export async function canStoreFiles(): Promise<boolean> {
+  try {
+    await navigator.storage.getDirectory()
+    return true
+  } catch {
+    return false
+  }
 }
 
 export async function getVideoFile(path: string): Promise<File> {
@@ -9,23 +22,36 @@ export async function getVideoFile(path: string): Promise<File> {
   return (await root.getFileHandle(path)).getFile()
 }
 
-/** Copie un fichier dans OPFS par flux, avec progression (0 à 1). Repli sur un worker si createWritable manque. */
+/** Copie un fichier dans OPFS par flux, avec progression (0 à 1). Repli sur un worker si createWritable manque ou échoue. */
 export async function writeVideoFile(file: File, name: string, onProgress?: (ratio: number) => void): Promise<void> {
   const root = await navigator.storage.getDirectory()
   const fh = await root.getFileHandle(name, { create: true })
   if ('createWritable' in fh) {
-    const writable = await (fh as FileSystemFileHandle & { createWritable(): Promise<WritableStream<Uint8Array>> }).createWritable()
-    let done = 0
-    const counter = new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, ctl) {
-        done += chunk.byteLength
-        onProgress?.(file.size ? done / file.size : 1)
-        ctl.enqueue(chunk)
-      },
-    })
-    await (file.stream() as ReadableStream<Uint8Array>).pipeThrough(counter).pipeTo(writable)
-    return
+    try {
+      await writeStream(fh, file, onProgress)
+      return
+    } catch (e) {
+      // Plus de place : le worker n'y changerait rien.
+      if ((e as Error).name === 'QuotaExceededError') throw e
+    }
   }
+  await writeInWorker(file, name, onProgress)
+}
+
+async function writeStream(fh: FileSystemFileHandle, file: File, onProgress?: (ratio: number) => void): Promise<void> {
+  const writable = await (fh as FileSystemFileHandle & { createWritable(): Promise<WritableStream<Uint8Array>> }).createWritable()
+  let done = 0
+  const counter = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, ctl) {
+      done += chunk.byteLength
+      onProgress?.(file.size ? done / file.size : 1)
+      ctl.enqueue(chunk)
+    },
+  })
+  await (file.stream() as ReadableStream<Uint8Array>).pipeThrough(counter).pipeTo(writable)
+}
+
+async function writeInWorker(file: File, name: string, onProgress?: (ratio: number) => void): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const w = new Worker(new URL('./opfsWorker.ts', import.meta.url), { type: 'module' })
     w.onmessage = (e: MessageEvent<{ progress?: number; done?: boolean; error?: string }>) => {

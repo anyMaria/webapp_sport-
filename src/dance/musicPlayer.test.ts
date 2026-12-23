@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { peaksOf } from './decode'
+import { MAX_TRACK_SEC, peaksOf, tooLong } from './decode'
 import { extractOf } from './musicPlayer'
 import { mixDown, stretch, Stretcher } from './stretch'
 
@@ -20,6 +20,18 @@ describe('extrait de musique', () => {
   })
   it('la forme d’onde va de 0 à 1', () => {
     expect(peaksOf(Float32Array.from([0, 0.1, -0.5, 0.2]), 2)).toEqual([0.2, 1])
+  })
+})
+
+describe('fichiers trop longs, refusés avant décodage', () => {
+  it('accepte une chanson, refuse un mix d’une heure', () => {
+    expect(tooLong(240, 9e6)).toBeNull()
+    expect(tooLong(MAX_TRACK_SEC, 9e6)).toBeNull()
+    expect(tooLong(3300, 39e6)).toContain('55 minutes')
+  })
+  it('durée inconnue : seulement les petits fichiers', () => {
+    expect(tooLong(null, 5e6)).toBeNull()
+    expect(tooLong(null, 40e6)).toContain('illisible')
   })
 })
 

@@ -1,8 +1,8 @@
 import { useMemo, type ReactNode } from 'react'
-import { ChevronLeft, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react'
+import { ChevronLeft, Pause, Play, RotateCcw, Scissors, SkipBack, SkipForward } from 'lucide-react'
 import { formatTime } from '../import/segments'
 import { Thumb } from '../library/Thumb'
-import { IconButton } from '../ui/Button'
+import { Button, IconButton } from '../ui/Button'
 import { barsOf, songBars } from './bars'
 import { More } from '../ui/More'
 import { songName } from './names'
@@ -29,7 +29,7 @@ function rays(bars: number[], keep: (i: number) => boolean): string {
 }
 
 /** Le lecteur de musique : la chanson entière en rond autour de la pochette, le passage joué en dessous. */
-export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, ranges, at, offset, total, playing, ready, message, rate, overlay, settings, choreoId, choice, onSong, onBack, onToggle, onRestart, onSeek, onPrev, onNext, onPick, onRate }: {
+export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, ranges, at, offset, total, playing, ready, message, rate, overlay, settings, choreoId, choice, onSong, onBack, onToggle, onRestart, onSeek, onPrev, onNext, onPick, onRate, onCut }: {
   track: Track
   songs: Track[]
   coverId?: string
@@ -60,6 +60,7 @@ export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, 
   onNext?: () => void
   onPick: (ids: string[]) => void
   onRate: (rate: number) => void
+  onCut: () => void
 }) {
   const ring = useMemo(() => songBars(track.peaks, RING), [track.peaks])
   const wave = useMemo(() => barsOf(track.peaks, track.durationSec, ranges, WAVE), [track, ranges])
@@ -131,6 +132,8 @@ export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, 
             </div>
           </div>
         )}
+
+        <Button onClick={onCut}><Scissors size={20} aria-hidden="true" />Couper la chanson</Button>
 
         <Speeds rate={rate} onRate={onRate} />
 

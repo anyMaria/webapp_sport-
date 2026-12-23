@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ChevronRight, Dumbbell, Flame, Play, Plus, Film, Scissors, Sticker } from 'lucide-react'
+import { Check, ChevronRight, Dumbbell, Flame, Play, Music, Plus, Film, Scissors, Sticker } from 'lucide-react'
 import { db } from '../data/db'
 import { Thumb } from '../library/Thumb'
 import { formatDuration, workoutDurationSec } from '../library/workouts'
@@ -93,6 +93,7 @@ export function Home() {
         <div className={h.pills}>
           {unrevealed > 0 && <Link to="/collection" className={[h.pill, h.pillGlow].join(' ')}>Une pochette t'attend</Link>}
           <Link to="/collection" className={h.pill}><Sticker size={20} color="var(--transition)" aria-hidden="true" /><span>Collection</span></Link>
+          <Link to="/danse" className={h.pill}><Music size={20} color="var(--effort)" aria-hidden="true" /><span>Danse</span></Link>
           <Link to="/videos" className={h.pillStrong}><Film size={20} aria-hidden="true" />Mes vidéos</Link>
           <Link to="/import" className={h.pillMain}><Plus size={22} aria-hidden="true" />Importer une vidéo</Link>
         </div>

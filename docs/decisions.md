@@ -133,3 +133,9 @@ Décisions prises par Claude Code quand le plan ne tranchait pas. Option la plus
 | D0 | Stockage en ligne : Cloudflare R2 (10 Go gratuits, carte bancaire à l'inscription). L'app prévient quand la limite approche (7 Go, 8,5 Go) et arrête les envois à 9 Go. | Choix de l'utilisatrice, 23/12/2026. |
 | D0 | Tests Danse sur leur propre page, `/lab/danse`, avec un seul choix de fichiers pour tous les tests. Sans chanson, le son de la vidéo sert de musique. Les mesures sont ajoutées toutes seules au rapport. | Moins de manipulations sur l'iPad. |
 | D0 | Test caméra : 30 s gardées en mémoire (environ 10 Mo). La vraie fonction (D4) écrira au fur et à mesure dans le stockage. | Un test simple ; la règle « pas de vidéo entière en mémoire » vaut pour la vraie fonction. |
+| D1 | « Enchaîner » va de la première partie de la vidéo jusqu'à la partie en cours. « C'est bon » ajoute la suivante. On n'enchaîne pas d'une vidéo à l'autre, et les passages retirés sont sautés. | Couvre 1, 1 + 2, 1 + 2 + 3, et permet de reprendre après avoir travaillé une partie seule. |
+| D1 | La « Pause entre deux boucles » sert aussi de décompte au tout premier départ. 3 s par défaut. | Le temps de se placer. |
+| D1 | Choisir une vitesse à la main arrête « Vitesse qui monte ». | Un seul réglage commande la vitesse à la fois. |
+| D1 | Une vidéo sans découpage se répète en entier. Le découpage s'enregistre au fur et à mesure ; une partie gardée conserve son niveau. | Rien à penser à enregistrer. |
+| D1 | Niveau d'une partie : À apprendre, En cours, Acquise, changé d'une touche. La meilleure vitesse et les suggestions restent en D5. | Le plan montre les niveaux dès D1. |
+| D1 | Restaurer une sauvegarde d'avant la section Danse laisse les chorés de l'appareil en place. | Cette sauvegarde n'en dit rien : mieux vaut ne rien effacer. |

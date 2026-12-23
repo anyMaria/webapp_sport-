@@ -12,6 +12,10 @@ import { Split } from './screens/Split'
 import { Naming } from './screens/Naming'
 import { Library } from './library/Library'
 import { Composer } from './library/Composer'
+import { Choreos } from './dance/Choreos'
+import { ChoreoScreen } from './dance/ChoreoScreen'
+import { DanceSplit } from './dance/DanceSplit'
+import { Practice } from './dance/Practice'
 import { SessionScreen } from './player/SessionScreen'
 
 export function App() {
@@ -29,6 +33,10 @@ export function App() {
       <Route path="/collection" element={<Collection />} />
       <Route path="/demo" element={<Demo />} />
       <Route path="/seance/:workoutId" element={<SessionScreen />} />
+      <Route path="/danse" element={<Choreos />} />
+      <Route path="/danse/:choreoId" element={<ChoreoScreen />} />
+      <Route path="/danse/decoupage/:videoId" element={<DanceSplit />} />
+      <Route path="/danse/repeter/:choreoId" element={<Practice />} />
       <Route path="/lab" element={<Lab />} />
       <Route path="/lab/danse" element={<DanceLab />} />
       <Route path="*" element={<Home />} />

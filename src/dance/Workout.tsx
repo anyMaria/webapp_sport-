@@ -55,7 +55,7 @@ export function WorkoutCard({ choreoId }: { choreoId?: string }) {
         {counted && <PouchButton />}
         {on
           ? <Button onClick={pauseClock}><Pause size={20} aria-hidden="true" />Pause</Button>
-          : <Button variant={counted ? 'secondary' : 'primary'} onClick={() => startClock(choreoId)}><Play size={20} aria-hidden="true" />{counted ? 'Continuer' : sec ? 'Reprendre ma séance' : 'Commencer ma séance'}</Button>}
+          : <Button onClick={() => startClock(choreoId)}><Play size={20} aria-hidden="true" />{counted ? 'Continuer' : sec ? 'Reprendre ma séance' : 'Commencer ma séance'}</Button>}
       </span>
     </section>
   )

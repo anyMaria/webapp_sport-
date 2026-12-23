@@ -63,6 +63,8 @@ export function LoopVideo({ url, startSec, endSec, active, paused, muted, dimmed
       muted={muted}
       playsInline
       preload="auto"
+      disablePictureInPicture
+      disableRemotePlayback
       onLoadedMetadata={(e) => { e.currentTarget.currentTime = startSec }}
       aria-hidden={!active}
     />

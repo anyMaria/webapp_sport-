@@ -79,6 +79,8 @@ export interface Take {
   choreoId: string
   videoId: string
   partIds: string[]
+  /** Nom choisi par l'utilisatrice ; sans lui, celui des parties filmées. */
+  title?: string
   opfsPath: string
   sizeBytes: number
   mime: string
@@ -86,7 +88,10 @@ export interface Take {
   /** Où en était la vidéo du professeur au début de la prise, et à quelle vitesse. */
   refStartSec: number
   rate: number
+  /** De combien l'image filmée est en retard, réglable à la comparaison. */
   delaySec: number
+  /** Départ calculé avec la durée réelle du fichier. */
+  timed?: boolean
   favorite: boolean
   createdAt: string
 }

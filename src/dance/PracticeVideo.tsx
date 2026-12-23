@@ -118,6 +118,7 @@ export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, 
       playsInline
       preload="auto"
       disablePictureInPicture
+      disableRemotePlayback
       aria-label={mirrored ? 'Vidéo du professeur, en miroir' : 'Vidéo du professeur'}
       onLoadedMetadata={(e) => { const r = latest.current.ranges[cursorRef.current]; if (r) e.currentTarget.currentTime = r.startSec }}
       onPause={(e) => { if (latest.current.playing && e.currentTarget.paused && !e.currentTarget.ended) latest.current.onStopped() }}

@@ -1,5 +1,6 @@
 import { DANCE_TABLES } from '../data/backup'
 import type { AppDB } from '../data/db'
+import { songName, videoName } from '../dance/names'
 import { hashOf, type Entry, type Rec, type SyncState } from './merge'
 
 /** Fiches de l'app vers la synchronisation, et retour. Une modification se repère en comparant chaque fiche à son empreinte de la dernière fois. */
@@ -122,8 +123,8 @@ export async function fileItems(d: AppDB): Promise<FileItem[]> {
     if (fileId && r.sizeBytes) out.push({ fileId, path: r.opfsPath!, sizeBytes: r.sizeBytes, mime: mimeOf(r.opfsPath!, r.mime, kind), title, kind, recordId: r.id, choreoId: r.choreoId })
   }
   for (const x of await d.sources.toArray()) add('source', x, x.title)
-  for (const x of await d.danceVideos.toArray()) add('danceVideo', x, x.title)
-  for (const x of await d.tracks.toArray()) add('track', x, x.title)
-  for (const x of await d.takes.toArray()) if (x.favorite) add('take', x, `Prise du ${new Date(x.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`)
+  for (const x of await d.danceVideos.toArray()) add('danceVideo', x, videoName(x))
+  for (const x of await d.tracks.toArray()) add('track', x, songName(x))
+  for (const x of await d.takes.toArray()) if (x.favorite) add('take', x, x.title ?? `Prise du ${new Date(x.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`)
   return out
 }

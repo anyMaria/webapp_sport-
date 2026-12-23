@@ -7,6 +7,7 @@ import { setAudioSession } from '../audio/beep'
 import { db } from '../data/db'
 import { Button, IconButton } from '../ui/Button'
 import { Switch } from '../ui/Switch'
+import { songName } from './names'
 import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { findOffset, onsets } from './align'
@@ -150,7 +151,7 @@ function Match({ video, tracks, parts }: { video: DanceVideo; tracks: Track[]; p
 
       {tracks.length > 1 && (
         <div className={s.actions} role="group" aria-label="Musique">
-          {tracks.map((t) => <button key={t.id} type="button" className={[c.pick, c.wide, t.id === track.id ? c.pickOn : ''].join(' ')} aria-pressed={t.id === track.id} onClick={() => { setStatus('paused'); setTrackId(t.id); setShift(video.trackId === t.id ? video.musicOffsetSec ?? 0 : 0); setNote(null) }}>{t.title}</button>)}
+          {tracks.map((t) => <button key={t.id} type="button" className={[c.pick, c.wide, t.id === track.id ? c.pickOn : ''].join(' ')} aria-pressed={t.id === track.id} onClick={() => { setStatus('paused'); setTrackId(t.id); setShift(video.trackId === t.id ? video.musicOffsetSec ?? 0 : 0); setNote(null) }}>{songName(t)}</button>)}
         </div>
       )}
 
@@ -162,7 +163,7 @@ function Match({ video, tracks, parts }: { video: DanceVideo; tracks: Track[]; p
         <Lane label="Vidéo" levels={videoLevels} startSec={videoLevels ? videoSnd!.startSec : 0} durationSec={videoLevels ? videoLevels.length / 100 : duration} center={pos} pps={pps} blocks={parts}
           onDrag={(d) => { scrubFrom.current ??= pos; setPos(Math.min(duration, Math.max(0, scrubFrom.current - d))) }}
           onDrop={() => { scrubFrom.current = null; seek(pos) }} onStep={(dir) => seek(pos + dir * 0.5)} />
-        <Lane label={track.title} accent levels={songLevels} startSec={drag - shift} durationSec={track.durationSec} center={pos} pps={pps}
+        <Lane label={songName(track)} accent levels={songLevels} startSec={drag - shift} durationSec={track.durationSec} center={pos} pps={pps}
           onDrag={setDrag} onDrop={() => { if (drag) move(drag); setDrag(0) }} onStep={(dir) => move(dir * 0.05)} />
         <span className={c.laneHead} aria-hidden="true" />
       </div>

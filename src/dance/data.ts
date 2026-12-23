@@ -41,6 +41,15 @@ export async function saveCuts(video: DanceVideo, segs: Segment[], d: AppDB = ap
   })
 }
 
+/** Renomme une partie, et le passage dont elle vient : le découpage garde le nouveau nom. */
+export async function renamePart(part: DancePart, name: string, d: AppDB = appDb): Promise<void> {
+  if (!name) return
+  await d.transaction('rw', d.danceVideos, d.danceParts, async () => {
+    await d.danceParts.update(part.id, { name })
+    await d.danceVideos.where('id').equals(part.videoId).modify((v) => { v.draftSegs = v.draftSegs?.map((x) => (x.id === part.id ? { ...x, name } : x)) })
+  })
+}
+
 /** « Réussi à cette vitesse » : garde la meilleure, et fait avancer le niveau. */
 export async function markPassed(partIds: string[], rate: number, d: AppDB = appDb): Promise<void> {
   await d.danceParts.where('id').anyOf(partIds).modify((p) => {

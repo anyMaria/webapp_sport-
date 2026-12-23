@@ -29,8 +29,9 @@ export async function addMark(take: Take, refSec: number, kind: MarkKind, note: 
 
 export const setMarkState = (id: string, state: Mark['state'], d: AppDB = appDb) => d.marks.update(id, { state, fixedAt: state === 'fixed' ? new Date().toISOString() : undefined })
 
-/** « Partie 2 », « Partie 1 à Partie 3 », ou le passage quand les parties ont changé depuis. */
+/** Le nom choisi, sinon « Partie 2 », « Partie 1 à Partie 3 », ou le passage quand les parties ont changé depuis. */
 export function takeName(take: Take, parts: DancePart[]): string {
+  if (take.title) return take.title
   const mine = take.partIds.map((id) => parts.find((p) => p.id === id)).filter((p): p is DancePart => !!p).sort((a, b) => a.startSec - b.startSec)
   if (!mine.length) return `Passage à ${formatTime(Math.max(0, take.refStartSec))}`
   return mine.length === 1 ? mine[0]!.name : `${mine[0]!.name} à ${mine[mine.length - 1]!.name}`

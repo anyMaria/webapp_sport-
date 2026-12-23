@@ -10,6 +10,11 @@ vi.mock('../data/opfs', async (orig) => ({ ...(await orig<typeof import('../data
 const take = (id: string, over: Partial<Take> = {}): Take => ({ id, choreoId: 'c', videoId: 'v', partIds: ['p1'], opfsPath: `${id}.mp4`, sizeBytes: 1, mime: 'video/mp4', durationSec: 9, refStartSec: 5, rate: 1, delaySec: 0, favorite: false, createdAt: `2026-12-${id.padStart(2, '0')}`, ...over })
 const part = (id: string, startSec: number, endSec: number): DancePart => ({ id, choreoId: 'c', videoId: 'v', name: `Partie ${id.slice(1)}`, order: 0, startSec, endSec, level: 'new' })
 
+it('montre le nom choisi, sinon celui de la partie', () => {
+  expect(takeName(take('1'), [part('p1', 0, 5)])).toBe('Partie 1')
+  expect(takeName(take('1', { title: 'Bras tendus' }), [part('p1', 0, 5)])).toBe('Bras tendus')
+})
+
 describe('prises et erreurs', () => {
   it('garde les erreurs quand la prise est effacée', async () => {
     const d = new AppDB('takes-1')

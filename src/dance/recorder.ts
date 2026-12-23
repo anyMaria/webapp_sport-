@@ -1,5 +1,6 @@
 import { newId } from '../data/importFile'
 import { getVideoFile, openFileWriter, removeVideoFile } from '../data/opfs'
+import { takeTiming } from './time'
 
 /** Durée la plus longue d'une prise. */
 export const MAX_TAKE_SEC = 300
@@ -18,13 +19,43 @@ export function cameraError(e: unknown): string {
   return `La caméra n'a pas démarré. ${(e as Error).message}`
 }
 
-export interface Recorded { opfsPath: string; mime: string; sizeBytes: number; durationSec: number }
+export interface Recorded {
+  opfsPath: string
+  mime: string
+  sizeBytes: number
+  /** Durée du fichier. */
+  durationSec: number
+  /** Temps entre le départ annoncé et la première image du fichier. */
+  leadSec: number
+}
 export interface Recording {
   /** Instant du début (horloge de performance.now), une fois l'enregistrement vraiment parti. */
   startedAt: number
   stop(): Promise<Recorded>
   /** Arrête et efface le fichier. */
   cancel(): Promise<void>
+}
+
+/** Durée réelle d'un fichier filmé ; null si l'appareil ne sait pas la dire. */
+async function fileDuration(file: File): Promise<number | null> {
+  const url = URL.createObjectURL(file)
+  const v = document.createElement('video')
+  v.muted = true
+  v.preload = 'metadata'
+  try {
+    return await new Promise<number | null>((resolve) => {
+      window.setTimeout(() => resolve(null), 3000)
+      v.onerror = () => resolve(null)
+      // Un fichier écrit au fil de l'eau n'annonce pas toujours sa durée : en visant très loin, le lecteur la trouve.
+      v.onloadedmetadata = () => { if (Number.isFinite(v.duration)) resolve(v.duration); else v.currentTime = 1e7 }
+      v.ondurationchange = () => { if (Number.isFinite(v.duration) && v.duration > 0) resolve(v.duration) }
+      v.src = url
+    })
+  } finally {
+    v.removeAttribute('src')
+    v.load()
+    URL.revokeObjectURL(url)
+  }
 }
 
 /** Filme en écrivant dans le stockage au fur et à mesure : une longue prise ne remplit pas la mémoire. */
@@ -57,11 +88,12 @@ export async function record(stream: MediaStream, onFail: (e: Error) => void): P
     startedAt,
     async stop() {
       try {
-        const durationSec = await finish()
-        const { size } = await getVideoFile(opfsPath)
+        const measured = await finish()
+        const file = await getVideoFile(opfsPath)
+        const { size } = file
         if (failed) throw failed
         if (!size) throw new Error('La prise est vide. Réessaie.')
-        return { opfsPath, mime, sizeBytes: size, durationSec }
+        return { opfsPath, mime, sizeBytes: size, ...takeTiming(measured, await fileDuration(file)) }
       } catch (e) {
         await removeVideoFile(opfsPath)
         throw e

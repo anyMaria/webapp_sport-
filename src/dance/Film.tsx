@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Camera, ChevronLeft, Eye, Music, Square, Volume2, VolumeX } from 'lucide-react'
+import { More } from '../ui/More'
+import { Speeds } from './Speeds'
+import { videoName } from './names'
 import { Screen } from '../app/Screen'
 import { playBeep, setAudioSession, unlockAudio } from '../audio/beep'
 import { db, loadSettings } from '../data/db'
@@ -17,6 +20,7 @@ import { sortParts } from './data'
 import { initPractice, type PracticeState } from './practice'
 import { PracticeVideo } from './PracticeVideo'
 import { cameraError, canFilm, MAX_TAKE_SEC, openCamera, record, type Recording } from './recorder'
+import { filmedHere, usualDelay } from './time'
 import type { DancePart, DanceVideo, Take, Track } from './types'
 import { useMusic } from './useMusic'
 import { WorkoutChip } from './Workout'
@@ -25,8 +29,6 @@ import ui from '../ui/ui.module.css'
 import c from './dance.module.css'
 
 const COUNTS = [5, 10]
-const SPEEDS = [0.5, 0.75, 0.9, 1]
-const fmt = (n: number) => String(n).replace('.', ',')
 const nowMs = () => performance.now()
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
@@ -56,7 +58,7 @@ function FilmScreen({ choreoId, videos, parts, tracks, volume, partId }: { chore
     const mine = parts.filter((p) => p.videoId === video.id)
     return [
       ...mine.map((p) => ({ id: p.id, name: p.name, video, partIds: [p.id], startSec: p.startSec, endSec: p.endSec })),
-      { id: video.id, name: videos.length > 1 ? `Tout « ${video.title} »` : 'Toute la vidéo', video, partIds: mine.map((p) => p.id), startSec: mine[0]?.startSec ?? 0, endSec: mine[mine.length - 1]?.endSec ?? video.durationSec },
+      { id: video.id, name: videos.length > 1 ? `Tout « ${videoName(video)} »` : 'Toute la vidéo', video, partIds: mine.map((p) => p.id), startSec: mine[0]?.startSec ?? 0, endSec: mine[mine.length - 1]?.endSec ?? video.durationSec },
     ]
   }), [videos, parts])
   const [chosen, setChosen] = useState(partId ?? passages[0]!.id)
@@ -211,13 +213,14 @@ function FilmScreen({ choreoId, videos, parts, tracks, volume, partId }: { chore
     try {
       // Un petit reste après la musique : le dernier mouvement est dans l'image.
       await new Promise((ok) => window.setTimeout(ok, 400))
-      const file = await r.stop()
+      const { leadSec, ...file } = await r.stop()
       closeCamera()
       const take: Take = {
         id: newId(), choreoId, videoId: video.id, partIds: passage.partIds, ...file,
-        refStartSec: median(samples.current) ?? passage.startSec, rate, delaySec: 0, favorite: false, createdAt: new Date().toISOString(),
+        refStartSec: (median(samples.current) ?? passage.startSec) + leadSec * rate, rate, delaySec: usualDelay(localStorage), timed: true, favorite: false, createdAt: new Date().toISOString(),
       }
       await db.takes.put(take)
+      filmedHere(localStorage, take.id)
       if (!gone.current && turn.current === mine) nav(`/danse/prise/${take.id}`, { replace: true })
     } catch (e) {
       closeCamera()
@@ -240,7 +243,7 @@ function FilmScreen({ choreoId, videos, parts, tracks, volume, partId }: { chore
       <div className={[c.stage, teacher ? c.side : ''].join(' ')}>
         <div className={[c.half, teacher ? '' : c.away].join(' ')}>
           <PracticeVideo videoRef={teacherEl} cursorRef={cursor} url={url} ranges={ranges} run={run} playing={step === 'rec'} rate={rate} muted={sound !== 'video'} mirrored={video.mirrored} fill={video.width > video.height} follow={sound === 'music' ? music.position : undefined} onLoopEnd={() => finishRef.current()} onStopped={() => cancel('La lecture s’est arrêtée. Recommence la prise.')} />
-          <span className={c.who}>Prof</span>
+          <span className={c.who}>{step === 'idle' ? 'Prof · démarre avec «\u00a0Filmer\u00a0»' : 'Prof'}</span>
         </div>
         <div className={[c.half, teacher ? '' : c.alone].join(' ')}>
           <video ref={view} className={[c.mirrored, c.vert].join(' ')} muted playsInline autoPlay aria-label="Ma caméra" style={{ visibility: live ? 'visible' : 'hidden' }} />
@@ -267,9 +270,9 @@ function FilmScreen({ choreoId, videos, parts, tracks, volume, partId }: { chore
           <WorkoutChip choreoId={choreoId} />
         </div>
 
-        <Button variant="primary" className={c.big} disabled={step !== 'idle' || !ready} onClick={start}><Camera size={24} aria-hidden="true" />Filmer</Button>
+        {live && <Button variant="primary" className={c.big} disabled={step !== 'idle' || !ready} onClick={start}><Camera size={24} aria-hidden="true" />Filmer</Button>}
         {step === 'idle' && error && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{error}</p>}
-        {step === 'off' && <p className={s.empty}>Allume d'abord la caméra. Rien n'est envoyé sur Internet, et le micro reste coupé.</p>}
+        {step === 'off' && <p className={s.empty}>Le micro reste coupé. Ta prise reste sur cet appareil, sauf si tu lui mets une étoile.</p>}
         {sound === 'music' && !music.ready && <p role={music.error ? 'alert' : 'status'} className={[s.msg, music.error ? s.msgErr : ''].join(' ')}>{music.error ?? 'Préparation de la musique…'}</p>}
 
         {!busy && (
@@ -285,21 +288,20 @@ function FilmScreen({ choreoId, videos, parts, tracks, volume, partId }: { chore
               <span className={ui.label}>Temps pour me placer</span>
               <div className={c.two}>{COUNTS.map((n) => <button key={n} type="button" className={pick(count === n)} aria-pressed={count === n} onClick={() => setCount(n)}>{n} s</button>)}</div>
             </div>
-            <div className={c.group} role="group" aria-label="Son">
-              <span className={ui.label}>Son</span>
-              <div className={track ? c.three : c.two}>
-                <button type="button" className={pick(sound === 'video')} aria-pressed={sound === 'video'} onClick={() => setWanted('video')}><Volume2 size={20} aria-hidden="true" />Vidéo</button>
-                {track && <button type="button" className={pick(sound === 'music')} aria-pressed={sound === 'music'} onClick={() => setWanted('music')}><Music size={20} aria-hidden="true" />Musique</button>}
-                <button type="button" className={pick(sound === 'off')} aria-pressed={sound === 'off'} onClick={() => setWanted('off')}><VolumeX size={20} aria-hidden="true" />Muet</button>
+            <Speeds rate={rate} onRate={setRate} />
+            <More>
+              <div className={c.group} role="group" aria-label="Son">
+                <span className={ui.label}>Son</span>
+                <div className={track ? c.three : c.two}>
+                  <button type="button" className={pick(sound === 'video')} aria-pressed={sound === 'video'} onClick={() => setWanted('video')}><Volume2 size={20} aria-hidden="true" />Vidéo</button>
+                  {track && <button type="button" className={pick(sound === 'music')} aria-pressed={sound === 'music'} onClick={() => setWanted('music')}><Music size={20} aria-hidden="true" />Musique</button>}
+                  <button type="button" className={pick(sound === 'off')} aria-pressed={sound === 'off'} onClick={() => setWanted('off')}><VolumeX size={20} aria-hidden="true" />Muet</button>
+                </div>
               </div>
-            </div>
-            <div className={c.group} role="group" aria-label="Vitesse">
-              <span className={ui.label}>Vitesse</span>
-              <div className={c.four}>{SPEEDS.map((r) => <button key={r} type="button" className={pick(rate === r)} aria-pressed={rate === r} onClick={() => setRate(r)}>{fmt(r)}x</button>)}</div>
-            </div>
+              <button type="button" className={pick(teacher)} aria-pressed={teacher} onClick={() => setTeacher(!teacher)}><Eye size={20} aria-hidden="true" />Voir le prof à côté</button>
+            </More>
           </>
         )}
-        <button type="button" className={pick(teacher)} aria-pressed={teacher} onClick={() => setTeacher(!teacher)}><Eye size={20} aria-hidden="true" />Voir le prof à côté</button>
       </div>
     </main>
   )

@@ -18,6 +18,9 @@ export class Follower {
   private dir: -1 | 0 | 1 = 0
   private nudge = 0
 
+  /** `strength` : jusqu'où pousser la vitesse, en part de l'écart. Une image sans son supporte plus qu'une vidéo qu'on entend. */
+  constructor(private readonly strength: 'gentle' | 'quick' = 'gentle') {}
+
   /** `errorSec` en secondes d'horloge ; `rate` : la vitesse voulue sans correction. */
   step(errorSec: number, rate: number): Fix {
     this.seen = [...this.seen.slice(-6), errorSec]
@@ -30,13 +33,15 @@ export class Follower {
       if (Math.abs(now) > JUMP_SEC) return this.jump()
       if (this.seen.length >= 5 && Math.abs(now) > DEAD_SEC) {
         this.dir = now > 0 ? 1 : -1
-        this.nudge = Math.min(0.1, Math.max(0.03, Math.abs(now) / 2))
+        this.nudge = this.strength === 'quick' ? Math.min(0.25, Math.max(0.06, Math.abs(now))) : Math.min(0.1, Math.max(0.03, Math.abs(now) / 2))
       }
     }
     return { kind: 'rate', rate: rate * (1 - this.dir * this.nudge) }
   }
 
   private jump(): Fix { this.reset(); return { kind: 'jump' } }
+  /** Écart mesuré, une fois assez d'heures lues depuis le dernier saut. */
+  drift(): number | null { return this.seen.length >= 3 ? median(this.seen) : null }
   /** Après un saut : les mesures d'avant ne valent plus rien. */
   reset(): void { this.seen = []; this.dir = 0 }
 }

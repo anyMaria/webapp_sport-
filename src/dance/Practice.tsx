@@ -10,6 +10,7 @@ import { useWakeLock } from '../player/useWakeLock'
 import { Button, IconButton } from '../ui/Button'
 import { Stepper } from '../ui/Stepper'
 import { Switch } from '../ui/Switch'
+import { More } from '../ui/More'
 import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { Waveform } from '../import/Waveform'
@@ -20,7 +21,9 @@ import { FullBar, useFull } from './Full'
 import { MusicDeck } from './MusicDeck'
 import { WorkoutChip } from './Workout'
 import { PracticeVideo } from './PracticeVideo'
-import { activeParts, canNext, canPrev, canStep, fromOffset, GAPS, initPractice, loopsToClimb, practice, RATES, rangesOf, toOffset, totalSec, type PracticePart, type Range } from './practice'
+import { activeParts, canNext, canPrev, canStep, fromOffset, GAPS, initPractice, loopsToClimb, practice, rangesOf, toOffset, totalSec, type PracticePart, type Range } from './practice'
+import { OTHER_SPEEDS, rateText, SPEEDS, Speeds } from './Speeds'
+import { songName } from './names'
 import { MARK_LABEL, setMarkState } from './takes'
 import { rangeOfMark } from './time'
 import { shiftBeat } from './tempo'
@@ -88,7 +91,6 @@ type Cuts = 'video' | 'music'
 interface CutsChoice { value: Cuts; onChange: (c: Cuts) => void }
 type Sound = 'video' | 'music' | 'off'
 const NO_VIDEO: DanceVideo[] = []
-const FULL_RATES = [0.25, 0.5, 0.75, 1]
 
 function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, mark, matched, coverId }: { choreoId: string; videos: DanceVideo[]; tracks: Track[]; parts: PracticePart[]; partId: string | null; volume: number; only?: Track; cuts?: CutsChoice; mark?: Mark; matched?: DanceVideo; coverId?: string }) {
   const nav = useNavigate()
@@ -212,7 +214,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
   if (error) return <MissingFile path={video?.opfsPath} title="Vidéo introuvable" back={`/danse/${choreoId}`} backLabel="Retour à la choré">Le fichier de cette vidéo n'est plus sur cet appareil. Supprime la vidéo de la choré, puis ajoute-la de nouveau.</MissingFile>
 
   const playingParts = activeParts(st)
-  const title = only ? (playingParts.length === st.parts.length && playingParts.length > 1 ? only.title : playingParts.map((p) => p.name).join(' + ')) : playingParts.length > 1 ? `${playingParts[0]!.name} à ${part.name}` : part.name
+  const title = only ? (playingParts.length === st.parts.length && playingParts.length > 1 ? songName(only) : playingParts.map((p) => p.name).join(' + ')) : playingParts.length > 1 ? `${playingParts[0]!.name} à ${part.name}` : part.name
   const climbLeft = loopsToClimb(st)
   /** Une vraie partie, qu'on peut marquer réussie : pas une vidéo entière ni une erreur à reprendre. */
   const cuttable = !mark && part.id !== part.videoId
@@ -222,6 +224,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
 
   const loopSettings = (
     <>
+      <Speeds label="Autres vitesses" rates={OTHER_SPEEDS} rate={st.rate} onRate={(rate) => send({ type: 'SET_RATE', rate })} />
       <div className={c.group} role="group" aria-label="Pause entre deux boucles">
         <span className={ui.label}>Pause entre deux boucles</span>
         <div className={c.four}>
@@ -284,7 +287,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
         {count !== null && <span className={[c.count, count === 1 ? c.countOne : ''].join(' ')} aria-hidden="true">{count}</span>}
         {status === 'gap' && <div className={c.countdown}><strong>{left}</strong><span>{title}</span></div>}
         {full && (
-          <FullBar playing={busy} ready={ready} offset={offset} total={total} rates={FULL_RATES} rate={st.rate} onToggle={toggle} onSeek={seekTo} onRate={(rate) => send({ type: 'SET_RATE', rate })} onExit={() => setFull(false)} exitLabel="Quitter le plein écran">
+          <FullBar playing={busy} ready={ready} offset={offset} total={total} rates={SPEEDS} rate={st.rate} onToggle={toggle} onSeek={seekTo} onRate={(rate) => send({ type: 'SET_RATE', rate })} onExit={() => setFull(false)} exitLabel="Quitter le plein écran">
             <IconButton label="Miroir" aria-pressed={mirrored} onClick={toggleMirror}><TrianglesCenterlineDashedVertical size={22} aria-hidden="true" /></IconButton>
           </FullBar>
         )}
@@ -323,11 +326,25 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
 
         {withMusic && !music.ready && <p role={music.error ? 'alert' : 'status'} className={[s.msg, music.error ? s.msgErr : ''].join(' ')}>{music.error ?? 'Préparation de la musique…'}</p>}
 
-        <Button onClick={() => setFull(true)}><Maximize2 size={20} aria-hidden="true" />Plein écran</Button>
-        <div className={track ? c.two : c.group}>
+        {!mark && st.parts.length > 1 && (
+          <div className={c.group} role="group" aria-label="Partie à répéter">
+            <span className={ui.label}>Partie à répéter</span>
+            <div className={c.musicParts}>
+              {st.parts.map((p, i) => <button key={p.id} type="button" className={[pick(playingParts.includes(p)), c.wide].join(' ')} aria-pressed={playingParts.includes(p)} onClick={() => send({ type: 'GO', index: i })}>{p.name}</button>)}
+            </div>
+          </div>
+        )}
+
+        <Speeds rate={st.rate} onRate={(rate) => send({ type: 'SET_RATE', rate })} />
+        <div className={c.two}>
           <button type="button" className={pick(mirrored)} aria-pressed={mirrored} onClick={toggleMirror}><TrianglesCenterlineDashedVertical size={20} aria-hidden="true" />Miroir</button>
-          {track && <button type="button" className={pick(hidden)} aria-pressed={hidden} disabled={!withMusic} onClick={() => setHidden(!hidden)}><EyeOff size={20} aria-hidden="true" />Sans image</button>}
+          <button type="button" className={c.pick} onClick={() => setFull(true)}><Maximize2 size={20} aria-hidden="true" />Plein écran</button>
         </div>
+
+        {st.chain && canStep(st) && <Button variant="primary" onClick={() => { void markPassed(playingParts.map((p) => p.id), st.rate); send({ type: 'STEP_OK' }) }}><Check size={20} aria-hidden="true" />C'est bon, ajouter « {st.parts[st.index + 1]!.name} »</Button>}
+        {cuttable && !(st.chain && canStep(st)) && <Button onClick={() => void markPassed(playingParts.map((p) => p.id), st.rate)}><Check size={20} aria-hidden="true" />{best !== undefined && best >= st.rate ? `Réussie à ${rateText(best)}` : `J'y arrive à ${rateText(st.rate)}`}</Button>}
+        {!mark && <Button onClick={() => nav(`/danse/filmer/${choreoId}?part=${encodeURIComponent(part.id)}`)}><Camera size={20} aria-hidden="true" />Me filmer</Button>}
+
         <div className={c.group} role="group" aria-label="Son">
           <span className={ui.label}>Son</span>
           <div className={track ? c.three : c.two}>
@@ -338,54 +355,30 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
           {!track && tracks.length > 0 && video && <Button onClick={() => nav(`/danse/caler/${video.id}`)}><Music size={20} aria-hidden="true" />Utiliser ma musique</Button>}
         </div>
 
-        <div className={c.group} role="group" aria-label="Vitesse">
-          <span className={ui.label}>Vitesse</span>
-          <div className={c.four}>
-            {RATES.map((r) => <button key={r} type="button" className={pick(st.rate === r)} aria-pressed={st.rate === r} onClick={() => send({ type: 'SET_RATE', rate: r })}>{fmt(r)}x</button>)}
-          </div>
-          {cuttable && (
-            <>
-              <Button onClick={() => void markPassed(playingParts.map((p) => p.id), st.rate)}><Check size={20} aria-hidden="true" />Réussi à {fmt(st.rate)}x</Button>
-              {best !== undefined && <span className={ui.hint} role="status">Meilleure vitesse de {part.name} : {fmt(best)}x.</span>}
-            </>
-          )}
-        </div>
-
-        {!mark && <div className={c.box}>
-          <div className={c.line}><span>Enchaîner les parties</span><Switch label="Enchaîner les parties" on={st.chain} onChange={(on) => send({ type: 'SET_CHAIN', on })} /></div>
-          {st.chain && (
-            <div className={c.boxBody}>
-              <span className={ui.hint}>{canStep(st) ? `Quand ça passe, on ajoute « ${st.parts[st.index + 1]!.name} ».` : 'Toutes les parties de cette vidéo y sont.'}</span>
-              {canStep(st) && <Button variant="primary" onClick={() => { void markPassed(playingParts.map((p) => p.id), st.rate); send({ type: 'STEP_OK' }) }}><Check size={20} aria-hidden="true" />C'est bon</Button>}
+        <More>
+          {!mark && st.parts.filter((p) => p.videoId === part.videoId).length > 1 && (
+            <div className={c.box}>
+              <div className={c.line}><span>Enchaîner les parties</span><Switch label="Enchaîner les parties" on={st.chain} onChange={(on) => send({ type: 'SET_CHAIN', on })} /></div>
+              {st.chain && <div className={c.boxBody}><span className={ui.hint}>{canStep(st) ? 'Quand ça passe, on ajoute la partie suivante.' : 'Toutes les parties de cette vidéo y sont.'}</span></div>}
+              {cuttable && <div className={c.line}><span>Mélanger les parties</span><Switch label="Mélanger les parties" on={st.shuffle} onChange={(on) => send({ type: 'SET_SHUFFLE', on })} /></div>}
+              {st.shuffle && <div className={c.boxBody}><span className={ui.hint}>Une partie au hasard à chaque boucle. C'est plus dur, et ça se retient mieux.</span></div>}
             </div>
           )}
-        </div>}
-
-        {cuttable && st.parts.filter((p) => p.videoId === part.videoId).length > 1 && (
-          <div className={c.box}>
-            <div className={c.line}><span>Mélanger les parties</span><Switch label="Mélanger les parties" on={st.shuffle} onChange={(on) => send({ type: 'SET_SHUFFLE', on })} /></div>
-            {st.shuffle && <div className={c.boxBody}><span className={ui.hint}>Une partie au hasard à chaque boucle. C'est plus dur, et ça se retient mieux.</span></div>}
-          </div>
-        )}
-
-        {video && <CountsBox key={video.id} video={video} playing={st.status === 'playing'} at={now} show={counting} setShow={setCounting} click={click} setClick={setClick} onPlay={toggle} />}
-        {loopSettings}
-
-        {!mark && <Button onClick={() => nav(`/danse/filmer/${choreoId}?part=${encodeURIComponent(part.id)}`)}><Camera size={20} aria-hidden="true" />Me filmer sur cette partie</Button>}
-
-        {withMusic && video && (
-          <div className={c.group} role="group" aria-label="Calage de la musique">
-            <span className={ui.label}>Calage de la musique</span>
-            <span className={ui.hint}>Si elle tombe après les mouvements, touche « Plus tôt ».</span>
-            <div className={c.two}>
-              <button type="button" className={c.pick} onClick={() => nudge(0.05)}>Plus tôt · 0,05 s</button>
-              <button type="button" className={c.pick} onClick={() => nudge(-0.05)}>Plus tard · 0,05 s</button>
-              <button type="button" className={c.pick} onClick={() => nudge(0.2)}>Plus tôt · 0,2 s</button>
-              <button type="button" className={c.pick} onClick={() => nudge(-0.2)}>Plus tard · 0,2 s</button>
+          {video && <CountsBox key={video.id} video={video} playing={st.status === 'playing'} at={now} show={counting} setShow={setCounting} click={click} setClick={setClick} onPlay={toggle} />}
+          {loopSettings}
+          {track && <button type="button" className={pick(hidden)} aria-pressed={hidden} disabled={!withMusic} onClick={() => setHidden(!hidden)}><EyeOff size={20} aria-hidden="true" />Cacher la vidéo</button>}
+          {withMusic && video && (
+            <div className={c.group} role="group" aria-label="Calage de la musique">
+              <span className={ui.label}>Calage de la musique</span>
+              <span className={ui.hint}>Si elle tombe après les mouvements, touche « Plus tôt ».</span>
+              <div className={c.two}>
+                <button type="button" className={c.pick} onClick={() => nudge(0.05)}>Plus tôt</button>
+                <button type="button" className={c.pick} onClick={() => nudge(-0.05)}>Plus tard</button>
+              </div>
+              <Button onClick={() => nav(`/danse/caler/${video.id}`)}>Glisser la chanson</Button>
             </div>
-            <Button onClick={() => nav(`/danse/caler/${video.id}`)}>Glisser la chanson</Button>
-          </div>
-        )}
+          )}
+        </More>
       </div>
     </main>
   )
@@ -396,7 +389,7 @@ function MusicStage({ track, ranges, offset }: { track: Track; ranges: Range[]; 
   const pct = (t: number) => `${(Math.min(track.durationSec, Math.max(0, t)) / track.durationSec) * 100}%`
   return (
     <div className={c.music}>
-      <strong className={c.musicTitle}>{track.title}</strong>
+      <strong className={c.musicTitle}>{songName(track)}</strong>
       <div className={c.musicWave}>
         <Waveform peaks={track.peaks} className={c.musicSvg} />
         {ranges.map((r) => <span key={r.startSec} className={c.musicOn} style={{ left: pct(r.startSec), width: `calc(${pct(r.endSec)} - ${pct(r.startSec)})` }} />)}

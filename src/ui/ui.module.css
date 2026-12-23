@@ -2,7 +2,7 @@
 .btn:disabled { opacity: 0.45; cursor: default; }
 .primary { background: var(--effort); border-color: var(--effort); color: var(--on-accent); font-family: var(--font-title); }
 .danger { border-color: var(--danger); color: var(--danger); }
-.round { width: var(--touch); padding: 0; border-radius: 50%; background: var(--surface); border-color: transparent; }
+.round { flex-shrink: 0; width: var(--touch); padding: 0; border-radius: 50%; background: var(--surface); border-color: transparent; }
 .card { background: var(--surface); border-radius: var(--radius-l); padding: 28px; display: flex; flex-direction: column; gap: 18px; }
 .label { font-size: 13px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-muted); }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: var(--touch); }
@@ -19,3 +19,14 @@
 .range { padding: 0; accent-color: var(--effort); width: 240px; }
 /* Téléphone : le réglage passe sous son libellé au lieu d'élargir la page. */
 @media (max-width: 600px) { .row { flex-wrap: wrap; } .select, .range { max-width: 100%; } }
+
+.nameInput { flex: 1; width: 100%; min-width: 0; min-height: var(--touch); padding: 0 14px; border-radius: var(--radius-s); border: 2px solid var(--border); background: var(--bg-deep); font-weight: 600; font-size: 16px; }
+.renamable { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.renamable h1 { min-width: 0; overflow-wrap: anywhere; }
+.more { border-radius: var(--radius-s); background: var(--surface); }
+.more summary { display: flex; align-items: center; gap: 10px; min-height: var(--touch); padding: 0 16px; border-radius: var(--radius-s); font-weight: 600; font-size: 15px; cursor: pointer; list-style: none; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary span { flex: 1; }
+.moreArrow { color: var(--text-muted); transition: transform 150ms; }
+.more[open] .moreArrow { transform: rotate(180deg); }
+.moreBody { display: flex; flex-direction: column; gap: 14px; padding: 6px 12px 14px; }

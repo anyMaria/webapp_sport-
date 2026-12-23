@@ -54,8 +54,11 @@ export function FullBar({ playing, ready, offset, total, rates, rate, onToggle, 
     }
     wake()
     window.addEventListener('pointerdown', onTap)
+    // À l'ordinateur, bouger la souris suffit.
+    const onMove = (e: PointerEvent) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) wake() }
+    window.addEventListener('pointermove', onMove)
     window.addEventListener('keydown', wake)
-    return () => { window.clearTimeout(id); window.removeEventListener('pointerdown', onTap); window.removeEventListener('keydown', wake) }
+    return () => { window.clearTimeout(id); window.removeEventListener('pointerdown', onTap); window.removeEventListener('pointermove', onMove); window.removeEventListener('keydown', wake) }
   }, [playing])
   const shown = awake || !!above
   return (

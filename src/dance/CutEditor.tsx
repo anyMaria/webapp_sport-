@@ -7,6 +7,7 @@ import {
 import { Timeline } from '../import/Timeline'
 import { Button, IconButton } from '../ui/Button'
 import { Switch } from '../ui/Switch'
+import { plainName, SONG_NAME, VIDEO_NAME } from './names'
 import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { nearestOne, type Beat } from './tempo'
@@ -178,7 +179,7 @@ export function CutEditor({ item, back, save: store }: { item: Cuttable; back: s
           <IconButton label="Retour à la choré" onClick={() => nav(back)}><ChevronLeft size={24} aria-hidden="true" /></IconButton>
           <div style={{ minWidth: 0 }}>
             <h1 style={{ fontSize: 26 }}>{music ? 'Découper la musique' : 'Découper en parties'}</h1>
-            <p className={s.sub}>{item.title} · {formatTime(duration)}</p>
+            <p className={s.sub}>{plainName(item.title, music ? SONG_NAME : VIDEO_NAME)} · {formatTime(duration)}</p>
           </div>
         </div>
         <Button variant="primary" disabled={kept === 0} onClick={() => void done()}><Check size={20} aria-hidden="true" />Terminé</Button>

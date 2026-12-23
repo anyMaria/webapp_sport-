@@ -31,19 +31,16 @@
 .play { width: 96px; height: 96px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: var(--effort); color: var(--on-accent); cursor: pointer; }
 .play:disabled { opacity: 0.45; }
 .balance { width: var(--touch); }
-.rates { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
-.settings { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
 
 @media (orientation: portrait), (max-width: 760px) {
   .deck { grid-template: auto auto auto / minmax(0, 1fr); align-content: start; gap: 12px; padding: 16px 16px 24px; }
   .disc { width: min(100%, 46dvh); }
   .side { width: 100%; max-width: 640px; justify-self: center; }
 }
-@media (max-width: 1000px) and (orientation: landscape) { .rates { grid-template-columns: repeat(4, minmax(0, 1fr)); } .disc { width: min(100%, 72dvh); align-self: start; } }
+@media (max-width: 1000px) and (orientation: landscape) { .disc { width: min(100%, 72dvh); align-self: start; } }
 @media (max-width: 500px) {
   .title { font-size: 26px; }
   .transport { gap: 6px; }
   .play { width: 84px; height: 84px; }
-  .rates { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .beat { font-size: 72px; }
 }

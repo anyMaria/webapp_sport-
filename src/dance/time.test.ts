@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { musicOfRef, rangeOfMark, rangeOfTake, refOfTake, takeOfRef } from './time'
+import type { Take } from './types'
+import { filmedHere, keepDelay, musicOfRef, rangeOfMark, rangeOfTake, refOfTake, retime, takeOfRef, takeTiming, USUAL_DELAY_SEC, usualDelay } from './time'
 
 const take = { refStartSec: 12, delaySec: 0.2, rate: 0.5, durationSec: 20 }
 
@@ -23,5 +24,30 @@ describe('temps de la prise et du professeur', () => {
   it('suit le calage de la musique', () => {
     expect(musicOfRef({ musicOffsetSec: 7 }, 3)).toBe(10)
     expect(musicOfRef({}, 3)).toBe(3)
+  })
+})
+
+describe('départ de la prise', () => {
+  it('retrouve le retard de la première image', () => expect(takeTiming(10, 9.6)).toEqual({ durationSec: 9.6, leadSec: expect.closeTo(0.4, 6) as number }))
+  it('ignore une durée illisible ou absurde', () => {
+    expect(takeTiming(10, null)).toEqual({ durationSec: 10, leadSec: 0 })
+    expect(takeTiming(10, 3)).toEqual({ durationSec: 10, leadSec: 0 })
+  })
+  it('recale une seule fois une ancienne prise', () => {
+    const old = { ...take, id: 'a', delaySec: 0, durationSec: 10, rate: 0.5 } as unknown as Take
+    const fixed = retime(old, 10.2)
+    expect(fixed).toMatchObject({ refStartSec: expect.closeTo(11.9, 6) as number, durationSec: 10.2, delaySec: USUAL_DELAY_SEC, timed: true })
+    expect(retime({ ...old, ...fixed }, 10.2)).toBeNull()
+    expect(retime(old, Infinity)).toBeNull()
+  })
+  it('retient le réglage de la dernière prise filmée ici, et d’elle seule', () => {
+    const m = new Map<string, string>()
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
+    expect(usualDelay(store)).toBe(USUAL_DELAY_SEC)
+    filmedHere(store, 'a')
+    keepDelay(store, 'autre', 0.5)
+    expect(usualDelay(store)).toBe(USUAL_DELAY_SEC)
+    keepDelay(store, 'a', 0.25)
+    expect(usualDelay(store)).toBe(0.25)
   })
 })

@@ -10,6 +10,7 @@ import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { SyncNotice } from '../sync/SyncNotice'
 import { createChoreo } from './data'
+import { songName } from './names'
 import { WorkoutCard } from './Workout'
 import s from '../app/app.module.css'
 import f from '../screens/importScreen.module.css'
@@ -80,7 +81,7 @@ export function Choreos() {
             {songs.map(({ track, choreo, thumbId }) => (
               <Link key={track.id} to={`/danse/ecouter/${track.id}`} className={c.song}>
                 <span className={c.songCover}><Thumb key={thumbId} id={thumbId} className={c.songImg} /><Music size={20} aria-hidden="true" /></span>
-                <span className={c.choreoText}><b>{track.title}</b><span className={c.meta}>{[choreo, formatTime(track.durationSec)].filter(Boolean).join(' · ')}</span></span>
+                <span className={c.choreoText}><b>{songName(track)}</b><span className={c.meta}>{[choreo, formatTime(track.durationSec)].filter(Boolean).join(' · ')}</span></span>
               </Link>
             ))}
           </div>

@@ -4,7 +4,10 @@ import { formatTime } from '../import/segments'
 import { Thumb } from '../library/Thumb'
 import { IconButton } from '../ui/Button'
 import { barsOf, songBars } from './bars'
-import { RATES, type PracticePart, type Range } from './practice'
+import { More } from '../ui/More'
+import { songName } from './names'
+import type { PracticePart, Range } from './practice'
+import { Speeds } from './Speeds'
 import type { Track } from './types'
 import { WorkoutChip } from './Workout'
 import s from '../app/app.module.css'
@@ -73,7 +76,7 @@ export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, 
         <IconButton label="Retour à la choré" onClick={onBack}><ChevronLeft size={24} aria-hidden="true" /></IconButton>
         {songs.length > 1 && (
           <select className={c.songs} aria-label="Choisir une chanson" value={track.id} onChange={(e) => onSong(e.target.value)}>
-            {songs.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            {songs.map((t) => <option key={t.id} value={t.id}>{songName(t)}</option>)}
           </select>
         )}
         <span className={c.push}><WorkoutChip choreoId={choreoId} /></span>
@@ -94,8 +97,8 @@ export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, 
 
       <div className={c.side}>
         <div>
-          <h1 className={c.title}>{track.title}</h1>
-          <p className={s.sub}>{title === track.title ? 'Toute la chanson' : title} · {loops} boucle{loops > 1 ? 's' : ''}</p>
+          <h1 className={c.title}>{songName(track)}</h1>
+          <p className={s.sub}>{title === songName(track) ? 'Toute la chanson' : title} · {loops} boucle{loops > 1 ? 's' : ''}</p>
         </div>
 
         <div>
@@ -129,15 +132,9 @@ export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, 
           </div>
         )}
 
-        <div className={d.group} role="group" aria-label="Vitesse">
-          <span className={ui.label}>Vitesse</span>
-          <div className={c.rates}>{RATES.map((r) => <button key={r} type="button" className={pick(rate === r)} aria-pressed={rate === r} onClick={() => onRate(r)}>{String(r).replace('.', ',')}x</button>)}</div>
-        </div>
+        <Speeds rate={rate} onRate={onRate} />
 
-        <details>
-          <summary className={d.summary}>Réglages : pause, vitesse qui monte, comptes</summary>
-          <div className={c.settings}>{settings}</div>
-        </details>
+        <More>{settings}</More>
       </div>
     </main>
   )

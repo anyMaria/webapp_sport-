@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppDB } from '../data/db'
 import { exportBackup, parseBackup, restoreBackup } from '../data/backup'
 import { renumber, splitAt, wholeVideo } from '../import/segments'
-import { clipsOf, createChoreo, deleteChoreo, deleteTrack, markPassed, partsOnTrack, saveCuts, saveTrackCuts, sortParts } from './data'
+import { clipsOf, createChoreo, deleteChoreo, deleteTrack, markPassed, partsOnTrack, renamePart, saveCuts, saveTrackCuts, sortParts } from './data'
 import type { DanceVideo, Track } from './types'
 
 const removed: string[] = []
@@ -30,6 +30,17 @@ async function filled(d: AppDB) {
 beforeEach(() => { removed.length = 0 })
 
 describe('données Danse', () => {
+  it('renomme une partie sans la perdre au prochain découpage', async () => {
+    const d = fresh()
+    const { v } = await filled(d)
+    const first = (await d.danceParts.orderBy('id').toArray()).find((p) => p.order === 0)!
+    await renamePart(first, 'Intro', d)
+    const saved = (await d.danceVideos.get(v.id))!
+    expect((await d.danceParts.get(first.id))!.name).toBe('Intro')
+    await saveCuts(saved, saved.draftSegs!, d)
+    expect((await d.danceParts.get(first.id))!.name).toBe('Intro')
+  })
+
   it('ouvre une base de la version 2 sans rien perdre', async () => {
     const name = `danse-v2-${n++}`
     const old = new Dexie(name)

@@ -44,6 +44,7 @@ export type PracticeEvent =
   | { type: 'RESTART' }
   | { type: 'NEXT_PART' }
   | { type: 'PREV_PART' }
+  | { type: 'GO'; index: number }
   | { type: 'STEP_OK' }
   | { type: 'SET_RATE'; rate: number }
   | { type: 'SET_GAP'; gapSec: number }
@@ -129,6 +130,8 @@ export function practice(s: PracticeState, e: PracticeEvent): PracticeState {
       return canNext(s) ? goTo(s, s.index + 1) : s
     case 'PREV_PART':
       return canPrev(s) ? goTo(s, s.index - 1) : s
+    case 'GO':
+      return s.parts[e.index] && e.index !== s.index ? goTo(s, e.index) : s
     case 'STEP_OK':
       return canStep(s) ? onNewExtract({ ...s, index: s.index + 1 }) : s
     case 'SET_RATE':

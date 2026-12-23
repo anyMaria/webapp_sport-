@@ -19,12 +19,12 @@ export function Choreos() {
   const [title, setTitle] = useState('')
   const [teacher, setTeacher] = useState('')
   const cards = useLiveQuery(async () => {
-    const [choreos, videos, parts] = await Promise.all([db.choreos.toArray(), db.danceVideos.toArray(), db.danceParts.toArray()])
+    const [choreos, videos, parts, marks] = await Promise.all([db.choreos.toArray(), db.danceVideos.toArray(), db.danceParts.toArray(), db.marks.filter((m) => m.state === 'open').toArray()])
     return choreos
       .sort((a, b) => (b.lastPracticedAt ?? b.createdAt).localeCompare(a.lastPracticedAt ?? a.createdAt))
       .map((choreo) => {
         const mine = parts.filter((p) => p.choreoId === choreo.id)
-        return { choreo, thumbId: videos.find((v) => v.choreoId === choreo.id && v.thumbId)?.thumbId, total: mine.length, known: mine.filter((p) => p.level === 'known').length }
+        return { choreo, thumbId: videos.find((v) => v.choreoId === choreo.id && v.thumbId)?.thumbId, total: mine.length, known: mine.filter((p) => p.level === 'known').length, todo: marks.filter((m) => m.choreoId === choreo.id).length }
       })
   }, [])
   if (!cards) return null
@@ -53,13 +53,14 @@ export function Choreos() {
         <div className={s.actions}><Button variant="primary" onClick={() => setAdding(true)}><Plus size={22} aria-hidden="true" />Nouvelle choré</Button></div>
       )}
       <div className={c.cards}>
-        {cards.map(({ choreo, thumbId, total, known }) => (
+        {cards.map(({ choreo, thumbId, total, known, todo }) => (
           <Link key={choreo.id} to={`/danse/${choreo.id}`} className={c.choreo}>
             <Thumb key={thumbId} id={thumbId} className={c.thumb} />
             <span className={c.choreoText}>
               <strong>{choreo.title}</strong>
               {choreo.teacher && <span className={c.meta}>{choreo.teacher}</span>}
               <span className={c.meta}>{total ? `${known} partie${known > 1 ? 's' : ''} acquise${known > 1 ? 's' : ''} sur ${total}` : 'Pas encore découpée'}</span>
+              {todo > 0 && <span className={c.meta}>{todo} moment{todo > 1 ? 's' : ''} à retravailler</span>}
             </span>
           </Link>
         ))}

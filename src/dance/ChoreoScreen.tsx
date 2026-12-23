@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Music, Play, Plus, Scissors, Trash2 } from 'lucide-react'
+import { Camera, Check, Music, Play, Star, Plus, Scissors, Trash2 } from 'lucide-react'
 import { Screen } from '../app/Screen'
 import { db } from '../data/db'
 import { canStoreFiles, formatBytes } from '../data/opfs'
@@ -12,6 +12,7 @@ import { Button, IconButton } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Waveform } from '../import/Waveform'
 import { deleteChoreo, deleteDanceVideo, deleteTrack, importDanceVideo, importTrack, LEVEL_LABEL, LEVELS, sortParts } from './data'
+import { deleteTake, extraTakes, KEEP_TAKES, MARK_LABEL, setMarkState, takeName } from './takes'
 import type { DanceVideo, Track } from './types'
 import s from '../app/app.module.css'
 import f from '../screens/importScreen.module.css'
@@ -28,22 +29,28 @@ export function ChoreoScreen() {
   const [musicBusy, setMusicBusy] = useState<string | null>(null)
   const [musicErrors, setMusicErrors] = useState<string[]>([])
   const [dropTrack, setDropTrack] = useState<Track | null>(null)
+  const [askClean, setAskClean] = useState(false)
   const [canStore, setCanStore] = useState(true)
   useEffect(() => { void canStoreFiles().then(setCanStore) }, [])
   const [confirm, setConfirm] = useState<'choreo' | DanceVideo | null>(null)
   const data = useLiveQuery(async () => {
-    const [choreo, videos, parts, tracks, clips] = await Promise.all([
+    const [choreo, videos, parts, tracks, clips, takes, marks] = await Promise.all([
       db.choreos.get(choreoId),
       db.danceVideos.where('choreoId').equals(choreoId).sortBy('createdAt'),
       db.danceParts.where('choreoId').equals(choreoId).toArray(),
       db.tracks.filter((t) => t.choreoId === choreoId).sortBy('createdAt'),
       db.musicClips.where('choreoId').equals(choreoId).toArray(),
+      db.takes.where('choreoId').equals(choreoId).toArray(),
+      db.marks.where('choreoId').equals(choreoId).toArray(),
     ])
-    return { choreo, videos, tracks, clips, parts: sortParts(parts, videos) }
+    return { choreo, videos, tracks, clips, takes: takes.sort((a, b) => b.createdAt.localeCompare(a.createdAt)), marks: marks.sort((a, b) => a.refSec - b.refSec), parts: sortParts(parts, videos) }
   }, [choreoId])
 
   if (!data) return null
-  const { choreo, videos, tracks, clips, parts } = data
+  const { choreo, videos, tracks, clips, parts, takes, marks } = data
+  const open = marks.filter((m) => m.state === 'open')
+  const fixed = marks.filter((m) => m.state === 'fixed')
+  const extra = extraTakes(takes)
   if (!choreo) return <Screen title="Choré introuvable" back="/danse" backLabel="Retour à mes chorés"><p className={s.empty}>Cette choré n'est plus sur cet appareil.</p></Screen>
 
   const addVideos = async (files: FileList | null) => {
@@ -81,12 +88,40 @@ export function ChoreoScreen() {
     <Screen title={choreo.title} subtitle={choreo.teacher} back="/danse" backLabel="Retour à mes chorés">
       <div className={s.actions}>
         {videos.length > 0 && <Button variant="primary" onClick={() => nav(practiceUrl())}><Play size={22} aria-hidden="true" />Répéter</Button>}
+        {videos.length > 0 && <Button onClick={() => nav(`/danse/filmer/${choreoId}`)}><Camera size={22} aria-hidden="true" />Me filmer</Button>}
         {tracks[0]
           ? <Button onClick={() => nav(`/danse/ecouter/${tracks[0]!.id}`)}><Music size={20} aria-hidden="true" />Musique seule</Button>
           : <Button disabled={!!musicBusy} onClick={() => musicInput.current?.click()}><Music size={20} aria-hidden="true" />Ajouter ma musique</Button>}
       </div>
       {!canStore && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{NO_STORAGE}</p>}
       {musicErrors.map((e) => <p key={e} role="alert" className={[s.msg, s.msgErr].join(' ')}>{e}</p>)}
+      {marks.length > 0 && (
+        <Card title={open.length ? `À retravailler · ${open.length}` : 'À retravailler'}>
+          {open.length === 0 && <p className={s.empty}>Plus rien à reprendre. Filme-toi de nouveau quand tu veux.</p>}
+          <div className={c.cards}>
+            {open.map((m) => (
+              <div key={m.id} className={c.markRow}>
+                <span className={c.markGo}><strong>{MARK_LABEL[m.kind]}</strong><span className={c.meta}>{[parts.find((p) => p.id === m.partId)?.name, formatTime(m.refSec), m.note].filter(Boolean).join(' · ')}</span></span>
+                <Button onClick={() => nav(`/danse/repeter/${choreoId}?mark=${m.id}`)}><Play size={18} aria-hidden="true" />Reprendre</Button>
+                <IconButton label={`${MARK_LABEL[m.kind]} à ${formatTime(m.refSec)} : c'est réussi`} onClick={() => void setMarkState(m.id, 'fixed')}><Check size={20} aria-hidden="true" /></IconButton>
+              </div>
+            ))}
+          </div>
+          {fixed.length > 0 && (
+            <details>
+              <summary className={c.summary}>Déjà réussi · {fixed.length}</summary>
+              <div className={c.cards}>
+                {fixed.map((m) => (
+                  <div key={m.id} className={c.markRow}>
+                    <span className={c.markGo}><strong>{MARK_LABEL[m.kind]}</strong><span className={c.meta}>{formatTime(m.refSec)}{m.note ? ` · ${m.note}` : ''}</span></span>
+                    <Button onClick={() => void setMarkState(m.id, 'open')}>Rouvrir</Button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </Card>
+      )}
       <div className={c.cols}>
         <Card title="Vidéos du professeur">
           {videos.length === 0 && <p className={s.empty}>Ajoute la vidéo du professeur. Tu pourras ensuite la couper en petites parties.</p>}
@@ -194,6 +229,34 @@ export function ChoreoScreen() {
           </div>
           {parts.length > 0 && <p className={s.empty}>Touche le niveau d'une partie pour le changer.</p>}
         </Card>
+
+        {videos.length > 0 && (
+          <Card title="Mes prises">
+            {takes.length === 0 && <p className={s.empty}>Filme-toi avec la caméra avant, puis compare avec le prof et note ce qui ne va pas.</p>}
+            <div className={c.list}>
+              {takes.map((t) => (
+                <div key={t.id} className={c.part}>
+                  <span className={c.partText}>
+                    <strong>{takeName(t, parts)}</strong>
+                    <span className={c.meta}>{new Date(t.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} · {String(t.rate).replace('.', ',')}x · {formatBytes(t.sizeBytes)}</span>
+                  </span>
+                  {t.favorite && <Star size={20} fill="currentColor" aria-label="Favorite" />}
+                  <Button onClick={() => nav(`/danse/prise/${t.id}`)}>Comparer</Button>
+                </div>
+              ))}
+            </div>
+            {extra.length > 0 && (askClean ? (
+              <div role="alertdialog" aria-label="Effacer les anciennes prises" className={c.list}>
+                <p className={s.msg}>Effacer {extra.length} prise{extra.length > 1 ? 's' : ''} ? Les favorites et les {KEEP_TAKES} plus récentes de chaque partie restent.</p>
+                <div className={s.actions}>
+                  <Button variant="danger" onClick={() => { setAskClean(false); void Promise.all(extra.map((t) => deleteTake(t.id))) }}>Effacer</Button>
+                  <Button onClick={() => setAskClean(false)}>Annuler</Button>
+                </div>
+              </div>
+            ) : <Button onClick={() => setAskClean(true)}><Trash2 size={18} aria-hidden="true" />Effacer les plus anciennes ({formatBytes(extra.reduce((n, t) => n + t.sizeBytes, 0))})</Button>)}
+            <div className={s.actions}><Button variant={takes.length ? 'secondary' : 'primary'} onClick={() => nav(`/danse/filmer/${choreoId}`)}><Camera size={20} aria-hidden="true" />Me filmer</Button></div>
+          </Card>
+        )}
       </div>
 
       <Card title="Cette choré">

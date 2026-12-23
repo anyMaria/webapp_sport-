@@ -17,6 +17,8 @@ import { ChoreoScreen } from './dance/ChoreoScreen'
 import { DanceSplit } from './dance/DanceSplit'
 import { MusicSplit } from './dance/MusicSplit'
 import { MusicMatch } from './dance/MusicMatch'
+import { Compare } from './dance/Compare'
+import { Film } from './dance/Film'
 import { Listen, Practice } from './dance/Practice'
 import { SessionScreen } from './player/SessionScreen'
 
@@ -42,6 +44,8 @@ export function App() {
       <Route path="/danse/ecouter/:trackId" element={<Listen />} />
       <Route path="/danse/caler/:videoId" element={<MusicMatch />} />
       <Route path="/danse/repeter/:choreoId" element={<Practice />} />
+      <Route path="/danse/filmer/:choreoId" element={<Film />} />
+      <Route path="/danse/prise/:takeId" element={<Compare />} />
       <Route path="/lab" element={<Lab />} />
       <Route path="/lab/danse" element={<DanceLab />} />
       <Route path="*" element={<Home />} />

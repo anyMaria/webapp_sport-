@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ChevronLeft, EyeOff, Music, TrianglesCenterlineDashedVertical, Pause, Play, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { Camera, Check, ChevronLeft, EyeOff, Music, TrianglesCenterlineDashedVertical, Pause, Play, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { Screen } from '../app/Screen'
 import { playBeep, setAudioSession, unlockAudio } from '../audio/beep'
 import { db, loadSettings } from '../data/db'
@@ -15,7 +15,9 @@ import { Waveform } from '../import/Waveform'
 import { clipsOf, partsOnTrack, sortParts } from './data'
 import { PracticeVideo } from './PracticeVideo'
 import { activeParts, canNext, canPrev, canStep, fromOffset, GAPS, initPractice, loopsToClimb, practice, RATES, rangesOf, toOffset, totalSec, type PracticePart, type Range } from './practice'
-import type { DanceVideo, Track } from './types'
+import { MARK_LABEL, setMarkState } from './takes'
+import { rangeOfMark } from './time'
+import type { DanceVideo, Mark, Track } from './types'
 import { useMusic } from './useMusic'
 import s from '../app/app.module.css'
 import ui from '../ui/ui.module.css'
@@ -27,6 +29,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
 export function Practice() {
   const { choreoId = '' } = useParams()
   const [params] = useSearchParams()
+  const markId = params.get('mark')
   const data = useLiveQuery(async () => {
     const [choreo, videos, parts, tracks, settings] = await Promise.all([
       db.choreos.get(choreoId),
@@ -37,12 +40,18 @@ export function Practice() {
     ])
     // Une vidéo pas encore découpée se répète en entier.
     const whole = videos.filter((v) => !parts.some((p) => p.videoId === v.id)).map((v) => ({ id: v.id, choreoId, videoId: v.id, name: 'Vidéo entière', order: 0, startSec: 0, endSec: v.durationSec, level: 'new' as const }))
-    return { choreo, videos, tracks, parts: sortParts([...parts, ...whole], videos), volume: settings.beepVolume }
-  }, [choreoId])
+    const mark = markId ? await db.marks.get(markId) : undefined
+    const markVideo = videos.find((v) => v.id === mark?.videoId)
+    return {
+      choreo, videos, tracks, volume: settings.beepVolume, mark: markVideo && mark,
+      // Une erreur à retravailler : 3 s avant, 3 s après, et rien d'autre.
+      parts: mark && markVideo ? [{ id: mark.id, videoId: mark.videoId, name: `${MARK_LABEL[mark.kind]} · ${formatTime(mark.refSec)}`, ...rangeOfMark(mark.refSec, markVideo.durationSec) }] : sortParts([...parts, ...whole], videos),
+    }
+  }, [choreoId, markId])
   if (!data) return null
   if (!data.choreo || !data.parts.length)
     return <Screen title="Rien à répéter" back={data.choreo ? `/danse/${choreoId}` : '/danse'} backLabel="Retour"><p className={s.empty}>Ajoute d'abord une vidéo à cette choré.</p></Screen>
-  return <Player key={choreoId} choreoId={choreoId} videos={data.videos} tracks={data.tracks} parts={data.parts} partId={params.get('part')} volume={data.volume} />
+  return <Player key={`${choreoId} ${data.mark?.id ?? ''}`} mark={data.mark} choreoId={choreoId} videos={data.videos} tracks={data.tracks} parts={data.parts} partId={params.get('part')} volume={data.volume} />
 }
 
 /** Musique seule : répéter une ou plusieurs parties de la chanson, sans image. */
@@ -72,9 +81,9 @@ interface CutsChoice { value: Cuts; onChange: (c: Cuts) => void }
 type Sound = 'video' | 'music' | 'off'
 const NO_VIDEO: DanceVideo[] = []
 
-function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts }: { choreoId: string; videos: DanceVideo[]; tracks: Track[]; parts: PracticePart[]; partId: string | null; volume: number; only?: Track; cuts?: CutsChoice }) {
+function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, mark }: { choreoId: string; videos: DanceVideo[]; tracks: Track[]; parts: PracticePart[]; partId: string | null; volume: number; only?: Track; cuts?: CutsChoice; mark?: Mark }) {
   const nav = useNavigate()
-  const [st, send] = useReducer(practice, undefined, () => initPractice(parts, partId, only ? 'music' : 'video'))
+  const [st, send] = useReducer(practice, undefined, () => { const init = initPractice(parts, partId, only ? 'music' : 'video'); return mark ? { ...init, rate: 0.5 } : init })
   const [wanted, setWanted] = useState<Sound>('music')
   const [hidden, setHidden] = useState(false)
   const [left, setLeft] = useState(0)
@@ -221,6 +230,15 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts }:
           <IconButton label="Partie suivante" disabled={!canNext(st)} onClick={() => send({ type: 'NEXT_PART' })}><SkipForward size={22} aria-hidden="true" /></IconButton>
         </div>
 
+        {mark && (
+          <div className={c.group}>
+            {mark.note && <p className={s.msg}>{mark.note}</p>}
+            {mark.state === 'open'
+              ? <Button variant="primary" onClick={() => { void setMarkState(mark.id, 'fixed'); nav(`/danse/${choreoId}`) }}><Check size={20} aria-hidden="true" />C'est réussi</Button>
+              : <Button onClick={() => void setMarkState(mark.id, 'open')}>Rouvrir cette erreur</Button>}
+          </div>
+        )}
+
         {withMusic && !music.ready && <p role={music.error ? 'alert' : 'status'} className={[s.msg, music.error ? s.msgErr : ''].join(' ')}>{music.error ?? 'Préparation de la musique…'}</p>}
 
         {!only && (
@@ -248,7 +266,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts }:
           </div>
         </div>
 
-        {!only && <div className={c.box}>
+        {!only && !mark && <div className={c.box}>
           <div className={c.line}><span>Enchaîner les parties</span><Switch label="Enchaîner les parties" on={st.chain} onChange={(on) => send({ type: 'SET_CHAIN', on })} /></div>
           {st.chain && (
             <div className={c.boxBody}>
@@ -277,6 +295,8 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts }:
             </div>
           )}
         </div>
+
+        {!only && !mark && <Button onClick={() => nav(`/danse/filmer/${choreoId}?part=${encodeURIComponent(part.id)}`)}><Camera size={20} aria-hidden="true" />Me filmer sur cette partie</Button>}
 
         {!only && withMusic && video && (
           <div className={c.group} role="group" aria-label="Calage de la musique">

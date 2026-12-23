@@ -83,3 +83,36 @@ export function formatBytes(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(1)} Go`
   return `${Math.round(n / 1e6)} Mo`
 }
+
+/** Fichier OPFS écrit au fur et à mesure (enregistrement de la caméra). */
+export interface FileWriter { write(b: Blob): Promise<void>; close(): Promise<void> }
+
+export async function openFileWriter(name: string): Promise<FileWriter> {
+  const fh = await (await navigator.storage.getDirectory()).getFileHandle(name, { create: true })
+  if ('createWritable' in fh) {
+    try {
+      const w = await (fh as FileSystemFileHandle & { createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }> }).createWritable()
+      return { write: (b) => w.write(b), close: () => w.close() }
+    } catch {
+      /* refusé : on passe par le worker */
+    }
+  }
+  const worker = new Worker(new URL('./chunkWorker.ts', import.meta.url), { type: 'module' })
+  const send = (msg: { open?: string; chunk?: ArrayBuffer }) => new Promise<void>((resolve, reject) => {
+    // Les réponses reviennent dans l'ordre des demandes : une par message.
+    waiting.push({ resolve, reject })
+    worker.postMessage(msg, msg.chunk ? [msg.chunk] : [])
+  })
+  const waiting: { resolve: () => void; reject: (e: Error) => void }[] = []
+  worker.onmessage = (e: MessageEvent<{ error?: string; name?: string }>) => {
+    const w = waiting.shift()
+    if (e.data.error) w?.reject(Object.assign(new Error(e.data.error), { name: e.data.name ?? 'Error' }))
+    else w?.resolve()
+  }
+  worker.onerror = () => { for (const w of waiting.splice(0)) w.reject(new Error('Écriture impossible.')) }
+  await send({ open: name })
+  return {
+    write: async (b) => send({ chunk: await b.arrayBuffer() }),
+    close: async () => { try { await send({}) } finally { worker.terminate() } },
+  }
+}

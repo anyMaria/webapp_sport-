@@ -10,6 +10,9 @@ import type {
   VideoSource,
   Workout,
 } from './types'
+import type { Choreo, DancePart, DanceVideo, Mark, MusicClip, PracticeLog, Take, Track } from '../dance/types'
+import type { SyncConfig } from '../sync/engine'
+import type { SyncMeta } from '../sync/records'
 import { DEFAULT_SETTINGS } from './settings'
 
 export type SettingsRow = Settings & { id: 'main' }
@@ -24,6 +27,17 @@ export class AppDB extends Dexie {
   settings!: EntityTable<SettingsRow, 'id'>
   thumbs!: EntityTable<Thumb, 'id'>
   activities!: EntityTable<Activity, 'id'>
+  choreos!: EntityTable<Choreo, 'id'>
+  danceVideos!: EntityTable<DanceVideo, 'id'>
+  danceParts!: EntityTable<DancePart, 'id'>
+  tracks!: EntityTable<Track, 'id'>
+  musicClips!: EntityTable<MusicClip, 'id'>
+  takes!: EntityTable<Take, 'id'>
+  marks!: EntityTable<Mark, 'id'>
+  practiceLogs!: EntityTable<PracticeLog, 'id'>
+  /** Synchronisation : propres à cet appareil, jamais sauvegardées ni envoyées. */
+  syncMeta!: EntityTable<SyncMeta, 'key'>
+  syncConfig!: EntityTable<SyncConfig, 'id'>
 
   constructor(name = 'webapp-sport') {
     super(name)
@@ -38,6 +52,18 @@ export class AppDB extends Dexie {
       thumbs: 'id',
     })
     this.version(2).stores({ activities: 'id, date' })
+    // Section Danse : tables ajoutées, aucune table existante modifiée.
+    this.version(3).stores({
+      choreos: 'id, createdAt',
+      danceVideos: 'id, choreoId',
+      danceParts: 'id, choreoId, videoId',
+      tracks: 'id',
+      musicClips: 'id, choreoId, trackId',
+      takes: 'id, choreoId, videoId',
+      marks: 'id, choreoId, videoId, state',
+      practiceLogs: 'id, choreoId, startedAt',
+    })
+    this.version(4).stores({ syncMeta: 'key', syncConfig: 'id' })
   }
 }
 

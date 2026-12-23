@@ -40,6 +40,20 @@ export async function playBeep(volume: number, kind: BeepKind | { freq: number; 
   osc.stop(t + durationSec + 0.02)
 }
 
+/** Petit clic pour un temps de la musique, dans `inSec` secondes. Plus aigu sur le « 1 ». Le contexte doit déjà être débloqué. */
+export function playClick(volume: number, strong: boolean, inSec: number): void {
+  if (!ctx) return
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  const t = ctx.currentTime + Math.max(0, inSec - (ctx.outputLatency || 0))
+  osc.frequency.value = strong ? 1760 : 1100
+  gain.gain.setValueAtTime(volume * (strong ? 0.9 : 0.5), t)
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05)
+  osc.connect(gain).connect(ctx.destination)
+  osc.start(t)
+  osc.stop(t + 0.06)
+}
+
 /** Dit une phrase. La voix choisie n'est utilisée que si elle parle la bonne langue ; sinon, la voix par défaut de cette langue. */
 export function speak(text: string, voiceName?: string, lang: 'fr' | 'en' = 'fr'): void {
   if (!('speechSynthesis' in window)) return

@@ -8,6 +8,7 @@ import { removeVideoFile, formatBytes } from '../data/opfs'
 import { saveSegments } from '../import/saveExercises'
 import { formatTime, wholeVideo } from '../import/segments'
 import { originText, type VideoSource } from '../data/types'
+import { FileState, useEverywhere } from '../sync/FileState'
 import { Thumb } from '../library/Thumb'
 import s from '../app/app.module.css'
 import c from './importScreen.module.css'
@@ -38,6 +39,7 @@ function NameField({ source }: { source: VideoSource }) {
 export function VideoItem({ src, exerciseCount, thumbId, fresh = false, onDeleted }: { src: VideoSource; exerciseCount: number; thumbId?: string; fresh?: boolean; onDeleted?: (id: string) => void }) {
   const nav = useNavigate()
   const [toDelete, setToDelete] = useState<string[] | null>(null)
+  const everywhere = useEverywhere()
   const n = exerciseCount
   const short = src.kind === 'file' && src.durationSec < SHORT_SEC
   const draft = n === 0 && !!src.draftSegs
@@ -61,11 +63,12 @@ export function VideoItem({ src, exerciseCount, thumbId, fresh = false, onDelete
           {draft && <span className={c.badge}>Brouillon</span>}
         </div>
         <span className={c.meta}>{meta} · {state}</span>
+        <FileState path={src.opfsPath} />
         {toDelete ? (
           <div role="alertdialog" aria-label="Supprimer la vidéo" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <p className={s.msg}>
               Supprimer « {src.title} » et ses exercices ?
-              {toDelete.length > 0 && ` Séances touchées : ${toDelete.join(', ')}.`}
+              {toDelete.length > 0 && ` Séances touchées : ${toDelete.join(', ')}.`}{everywhere}
             </p>
             <div className={s.actions}>
               <Button variant="danger" onClick={() => void confirmDelete()}>Supprimer</Button>

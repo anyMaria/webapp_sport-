@@ -19,6 +19,16 @@ export const TESTS: { id: string; title: string }[] = [
   { id: 't7', title: "Analyse d'une vidéo de 15 minutes" },
 ]
 
+/** Tests de la section Danse (phase D0). Le test de stockage est celui de la phase 0, jamais passé. */
+export const DANCE_TESTS: { id: string; title: string }[] = [
+  { id: 'd1', title: 'Vidéo au ralenti avec le son' },
+  { id: 'd2', title: 'Musique en boucle au ralenti' },
+  { id: 'd3', title: 'Musique et vidéo ensemble' },
+  { id: 'd4', title: 'Me filmer pendant que la musique joue' },
+  { id: 'd5', title: 'Comparer deux vidéos' },
+  { id: 't5', title: 'Stockage des vidéos' },
+]
+
 const key = (id: string) => `lab:${id}`
 
 export function readRecord(id: string): TestRecord {
@@ -31,6 +41,10 @@ export function readRecord(id: string): TestRecord {
   return { note: '' }
 }
 
+export function readLog(id: string): string[] {
+  try { return JSON.parse(localStorage.getItem(`lab:log:${id}`) ?? '[]') as string[] } catch { return [] }
+}
+
 function writeRecord(id: string, rec: TestRecord) {
   try {
     localStorage.setItem(key(id), JSON.stringify(rec))
@@ -40,8 +54,13 @@ function writeRecord(id: string, rec: TestRecord) {
 }
 
 /** Journal affiché à l'écran : l'iPad n'a pas de console, tout doit se lire dans la page. */
-export function useLog() {
+export function useLog(saveAs?: string) {
   const [lines, setLines] = useState<string[]>([])
+  // Avec un identifiant, les dernières lignes sont gardées pour le rapport : rien à recopier à la main.
+  useEffect(() => {
+    if (!saveAs || !lines.length) return
+    try { localStorage.setItem(`lab:log:${saveAs}`, JSON.stringify(lines.slice(-30))) } catch { /* stockage indisponible */ }
+  }, [saveAs, lines])
   const add = useCallback((msg: string) => {
     const t = new Date().toLocaleTimeString('fr-FR')
     setLines((l) => [...l.slice(-199), `${t}  ${msg}`])
@@ -95,6 +114,7 @@ export function TestCard(props: {
   how: string
   passIf: string
   planB: string
+  hint?: string
   children: ReactNode
 }) {
   const [rec, setRec] = useState<TestRecord>(() => readRecord(props.id))
@@ -132,7 +152,7 @@ export function TestCard(props: {
         <textarea
           className={s.note}
           aria-label={`Remarque pour le test ${props.num}`}
-          placeholder="Ce que tu as entendu ou vu (Spotify coupé ? bip audible ? délai ?)"
+          placeholder={props.hint ?? 'Ce que tu as entendu ou vu (Spotify coupé ? bip audible ? délai ?)'}
           value={rec.note}
           onChange={(e) => setRec((r) => ({ ...r, note: e.target.value }))}
         />

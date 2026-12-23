@@ -2,6 +2,8 @@
 
 Le plan complet est dans `docs/PLAN.md`. Il fait foi : lis-le avant toute phase. Ce fichier n'en résume que les règles de travail (section 13).
 
+Section « Danse » et synchronisation entre appareils : `docs/PLAN-DANSE.md` (accepté le 2026-12-23, toutes les phases construites, relecture par l'utilisatrice en cours).
+
 ## Le projet en une phrase
 PWA personnelle (iPad, Safari, mode installé) qui transforme des vidéos d'exercices en séances d'étirements, avec la musique de l'utilisatrice. Une seule utilisatrice, aucun compte.
 

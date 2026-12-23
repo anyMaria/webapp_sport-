@@ -1,6 +1,9 @@
 .screen { max-width: 1180px; margin: 0 auto; padding: 36px 36px 64px; display: flex; flex-direction: column; gap: 24px; min-height: 100dvh; }
 .head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .headSteps { margin-left: auto; }
+.headRow { flex-wrap: nowrap; }
+.headRow > div:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.headAction { margin-left: auto; flex-shrink: 0; }
 .head h1 { font-size: 30px; line-height: 1.1; }
 .sub { margin: 2px 0 0; font-size: 15px; color: var(--text-muted); }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
@@ -14,3 +17,4 @@
 .msgOk { color: var(--effort); }
 .msgErr { color: var(--danger); }
 @media (max-width: 900px) { .grid, .nav { grid-template-columns: 1fr; } .screen { padding: 24px 20px 48px; } }
+@media (max-width: 500px) { .headRow { gap: 10px; } .headRow h1 { font-size: 24px; } .headAction button { padding: 0 16px; } }

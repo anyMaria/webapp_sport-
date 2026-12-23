@@ -17,7 +17,7 @@ export default defineConfig({
         description: "Séances d'étirements et de posture à partir de tes vidéos.",
         lang: 'fr',
         display: 'standalone',
-        orientation: 'landscape',
+        orientation: 'any',
         start_url: '/',
         background_color: '#161E1B',
         theme_color: '#161E1B',

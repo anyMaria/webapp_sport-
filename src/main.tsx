@@ -9,7 +9,10 @@ import '@fontsource/inter/latin-500.css'
 import '@fontsource/inter/latin-600.css'
 import './styles/tokens.css'
 import { App } from './App'
+import { startSync } from './sync/engine'
 import { ErrorBoundary } from './app/ErrorBoundary'
+
+void startSync()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

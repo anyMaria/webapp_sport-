@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { APP_NAME } from '../lib/constants'
-import { Btn, readRecord, TESTS } from './ui'
+import { Btn } from './ui'
+import { buildReport, envInfo } from './report'
 import { T1Beep } from './T1Beep'
 import { T2Voice } from './T2Voice'
 import { T3Video } from './T3Video'
@@ -13,36 +14,6 @@ import { PouchReveal } from '../stickers/PouchReveal'
 import { WEEKLY_POOL } from '../stickers/catalog'
 import s from './lab.module.css'
 
-const yn = (b: boolean) => (b ? 'oui' : 'non')
-
-function envInfo(): [string, string][] {
-  const nav = navigator as Navigator & { standalone?: boolean; audioSession?: unknown }
-  const standalone = nav.standalone === true || matchMedia('(display-mode: standalone)').matches
-  return [
-    ['App installée (écran d’accueil)', yn(standalone)],
-    ['Navigateur', navigator.userAgent],
-    ['audioSession', yn('audioSession' in navigator)],
-    ['Wake Lock', yn('wakeLock' in navigator)],
-    ['speechSynthesis', yn('speechSynthesis' in window)],
-    ['OPFS (getDirectory)', yn(!!navigator.storage?.getDirectory)],
-    ['requestVideoFrameCallback', yn('requestVideoFrameCallback' in HTMLVideoElement.prototype)],
-    ['Réseau', navigator.onLine ? 'en ligne' : 'hors ligne'],
-  ]
-}
-
-const VERDICT_TXT = { ok: 'RÉUSSI', mixed: 'MITIGÉ', ko: 'ÉCHEC' } as const
-
-function buildReport(): string {
-  const out = [`# Résultats phase 0 (${new Date().toLocaleString('fr-FR')})`, '']
-  for (const [k, v] of envInfo()) out.push(`- ${k} : ${v}`)
-  out.push('')
-  for (const t of TESTS) {
-    const r = readRecord(t.id)
-    out.push(`## ${t.title}`, `Verdict : ${r.verdict ? VERDICT_TXT[r.verdict] : 'non testé'}`, r.note ? `Remarque : ${r.note}` : '', '')
-  }
-  return out.join('\n')
-}
-
 export function Lab() {
   const [report, setReport] = useState('')
   const [flash, setFlash] = useState(false)
@@ -52,6 +23,7 @@ export function Lab() {
     <main className={s.page}>
       <header className={s.head}>
         <Link to="/" style={{ color: 'var(--text-muted)' }}>Retour</Link>
+        <Link to="/lab/danse" style={{ color: 'var(--effort)', fontWeight: 600 }}>Tests de la section Danse</Link>
         <h1>{APP_NAME} · Tests de faisabilité</h1>
         <p className={s.muted}>
           Phase 0. Ouvre cette page depuis l'app installée sur l'écran d'accueil de l'iPad, Spotify en lecture.

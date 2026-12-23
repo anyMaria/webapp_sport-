@@ -19,9 +19,13 @@ export async function isSpaceLow(): Promise<boolean> {
   return quota > 0 && usage / quota >= LOW_SPACE_RATIO
 }
 
+/** Safari en navigation privée répond « The operation failed for an unknown transient reason (e.g. out of memory) ». */
+export const NO_STORAGE = "Ce navigateur refuse d'enregistrer des fichiers. C'est le cas en navigation privée : ouvre la même adresse dans un onglet normal. Si l'onglet est déjà normal, ferme complètement le navigateur et rouvre-le."
+
 /** Message lisible pour une erreur d'écriture (quota dépassé, fichier illisible…). */
-export function friendlyWriteError(e: unknown): string {
+export function friendlyWriteError(e: unknown, what = 'cette vidéo'): string {
   const err = e as { name?: string; message?: string }
-  if (err.name === 'QuotaExceededError' || /quota|space/i.test(err.message ?? '')) return "L'iPad n'a plus assez de place pour cette vidéo. Supprime une vidéo dans les Réglages, puis réessaie."
+  if (err.name === 'QuotaExceededError' || /quota|space/i.test(err.message ?? '')) return `L'appareil n'a plus assez de place pour ${what}. Supprime une vidéo dans les Réglages, puis réessaie.`
+  if (err.name === 'UnknownError' || err.name === 'SecurityError' || /transient|insecure/i.test(err.message ?? '')) return NO_STORAGE
   return err.message || "L'import a échoué. Réessaie avec ce fichier."
 }

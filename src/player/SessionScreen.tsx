@@ -12,6 +12,8 @@ import { modeHasBeeps, modeHasVideoSound, modeHasVoice, playBeep, setAudioSessio
 import { LoopVideo } from '../video/LoopVideo'
 import { LoopYT } from '../video/LoopYT'
 import { youtubeThumb } from '../video/youtube'
+import { wantFiles } from '../sync/engine'
+import { FileState } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { buildPlan, type Clip, type Plan } from './plan'
 import { equipmentText, NO_EQUIPMENT } from '../library/equipment'
@@ -38,10 +40,13 @@ const fmt = (ms: number) => {
 }
 
 function ClipLayer({ clip, active, paused, muted, dimmed }: { clip: Clip; active: boolean; paused: boolean; muted: boolean; dimmed: boolean }) {
-  const { url, error } = useOpfsUrl(clip.kind === 'file' ? clip.opfsPath : undefined)
+  const path = clip.kind === 'file' ? clip.opfsPath : undefined
+  const { url, error } = useOpfsUrl(path)
+  // En ligne mais pas ici : elle se télécharge, et apparaît dès qu'elle est là.
+  useEffect(() => { if (error && path) wantFiles([path]) }, [error, path])
   // YouTube : lecteur unique affiché par l'écran de séance (voir plus bas), jamais préchargé ni caché.
   if (clip.kind === 'youtube') return null
-  if (clip.kind === 'missing' || error) return active ? <div className={s.placeholder}>Vidéo introuvable. Touche « Suivant » pour la passer.</div> : null
+  if (clip.kind === 'missing' || error) return active ? <div className={s.placeholder}>Vidéo introuvable. Touche « Suivant » pour la passer.<FileState path={path} /></div> : null
   if (!url) return null
   return <LoopVideo url={url} startSec={clip.startSec} endSec={clip.endSec} active={active} paused={paused} muted={muted} dimmed={dimmed} />
 }

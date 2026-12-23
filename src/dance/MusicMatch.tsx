@@ -7,6 +7,7 @@ import { setAudioSession } from '../audio/beep'
 import { db } from '../data/db'
 import { Button, IconButton } from '../ui/Button'
 import { Switch } from '../ui/Switch'
+import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { findOffset, onsets } from './align'
 import { Lane } from './Lane'
@@ -131,7 +132,7 @@ function Match({ video, tracks, parts }: { video: DanceVideo; tracks: Track[]; p
     nav(`/danse/repeter/${video.choreoId}?part=${encodeURIComponent(parts[0]?.id ?? video.id)}`)
   }
 
-  if (error) return <Screen title="Vidéo introuvable" back={back} backLabel="Retour à la choré"><p className={s.empty}>Le fichier de cette vidéo n'est plus sur cet appareil.</p></Screen>
+  if (error) return <MissingFile path={video.opfsPath} title="Vidéo introuvable" back={back} backLabel="Retour à la choré">Le fichier de cette vidéo n'est plus sur cet appareil.</MissingFile>
   const pps = ZOOMS[zoom]!
   const playing = status === 'playing'
   const waiting = videoSnd === undefined || song === undefined

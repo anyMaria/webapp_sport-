@@ -8,6 +8,7 @@ import { importVideoFile, newId } from '../data/importFile'
 import { db } from '../data/db'
 import { useVideoStats } from '../data/useVideoStats'
 import { fetchYouTubeInfo, parseYouTubeId } from '../video/youtube'
+import { SyncNotice } from '../sync/SyncNotice'
 import { VideoItem } from './VideoItem'
 import type { VideoSource } from '../data/types'
 import ui from '../ui/ui.module.css'
@@ -90,6 +91,7 @@ export function Import() {
 
   return (
     <Screen title="Importer une vidéo" subtitle="Choisis d'où vient ta vidéo. Les fichiers restent sur cet iPad." step={1}>
+      <SyncNotice />
       <div className={c.sources}>
         <Card title="Réseaux sociaux">
           <div className={s.actions} role="group" aria-label="Réseau social">

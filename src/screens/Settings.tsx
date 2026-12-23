@@ -8,6 +8,9 @@ import { speechFor } from '../engine/session'
 import { BackupError, exportBackup, parseBackup, restoreBackup, type BackupFile } from '../data/backup'
 import { deleteSourceRecords, workoutsUsingSource } from '../data/sources'
 import { formatBytes, readStorageInfo, removeVideoFile, requestPersist, type StorageInfo } from '../data/opfs'
+import { SyncCard } from '../sync/SyncCard'
+import { useEverywhere } from '../sync/FileState'
+import { useSync } from '../sync/engine'
 import { playBeep, speak } from '../audio/beep'
 import { Screen } from '../app/Screen'
 import { Card, Row } from '../ui/Card'
@@ -34,6 +37,8 @@ export function Settings() {
   const settings = useLiveQuery(() => loadSettings(), []) ?? DEFAULT_SETTINGS
   const sources = useLiveQuery(() => db.sources.toArray(), []) ?? []
   const voices = useVoices(settings.voiceLang)
+  const everywhere = useEverywhere()
+  const synced = useSync((x) => x.on)
   const [storage, setStorage] = useState<StorageInfo | null>(null)
   const [msg, setMsg] = useState<Msg>(null)
   const [pending, setPending] = useState<BackupFile | null>(null)
@@ -95,7 +100,7 @@ export function Settings() {
   }
 
   return (
-    <Screen title="Réglages" subtitle="Tout reste sur cet iPad.">
+    <Screen title="Réglages" subtitle={synced ? 'Tes données suivent sur tous tes appareils.' : 'Tout reste sur cet appareil.'}>
       <div className={s.grid}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <Card title="Son">
@@ -137,6 +142,8 @@ export function Settings() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <SyncCard onBackup={() => void exportFile()} />
+
           <Card title="Données">
             <Row label="Espace utilisé" hint={storage ? (storage.persisted ? 'Stockage protégé par l’appareil.' : 'Stockage non protégé : iOS peut le vider si l’espace manque.') : undefined}>
               <span style={{ fontFamily: 'var(--font-title)', fontWeight: 600, fontSize: 20 }}>{storage ? `${formatBytes(storage.usage)} sur ${formatBytes(storage.quota)}` : '…'}</span>
@@ -158,7 +165,7 @@ export function Settings() {
             {pending && (
               <div role="alertdialog" aria-label="Confirmer la restauration" className={s.actions} style={{ flexDirection: 'column', alignItems: 'stretch' }}>
                 <p className={s.msg}>
-                  Remplacer toutes tes données par cette sauvegarde du {new Date(pending.exportedAt).toLocaleDateString('fr-FR')} ({pending.exercises.length} exercices, {pending.workouts.length} séances) ?
+                  Remplacer toutes tes données par cette sauvegarde du {new Date(pending.exportedAt).toLocaleDateString('fr-FR')} ({pending.exercises.length} exercices, {pending.workouts.length} séances) ?{synced && ' Elle les remplacera sur tous tes appareils.'}
                 </p>
                 <div className={s.actions}>
                   <Button variant="danger" onClick={() => void confirmRestore()}>Remplacer</Button>
@@ -180,7 +187,7 @@ export function Settings() {
               <div role="alertdialog" aria-label="Confirmer la suppression" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <p className={s.msg}>
                   Supprimer « {toDelete.title} » et tous ses exercices ?
-                  {toDelete.workouts.length > 0 && ` Séances touchées : ${toDelete.workouts.join(', ')}.`}
+                  {toDelete.workouts.length > 0 && ` Séances touchées : ${toDelete.workouts.join(', ')}.`}{everywhere}
                 </p>
                 <div className={s.actions}>
                   <Button variant="danger" onClick={() => void confirmDelete()}>Supprimer</Button>

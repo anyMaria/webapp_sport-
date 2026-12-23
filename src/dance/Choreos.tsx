@@ -7,6 +7,7 @@ import { db } from '../data/db'
 import { Thumb } from '../library/Thumb'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
+import { SyncNotice } from '../sync/SyncNotice'
 import { createChoreo } from './data'
 import { Today } from './Today'
 import s from '../app/app.module.css'
@@ -35,6 +36,7 @@ export function Choreos() {
 
   return (
     <Screen title="Danse" subtitle="Ouvre une choré pour y ajouter ta vidéo et ta musique.">
+      <SyncNotice />
       {open ? (
         <Card title="Nouvelle choré">
           <form className={c.list} onSubmit={(e) => { e.preventDefault(); void create() }}>

@@ -10,6 +10,7 @@ import { useWakeLock } from '../player/useWakeLock'
 import { Button, IconButton } from '../ui/Button'
 import { Stepper } from '../ui/Stepper'
 import { Switch } from '../ui/Switch'
+import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { Waveform } from '../import/Waveform'
 import { CountsBox, useCounts } from './Counts'
@@ -201,7 +202,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
     return () => window.removeEventListener('keydown', on)
   }, [])
 
-  if (error) return <Screen title="Vidéo introuvable" back={`/danse/${choreoId}`} backLabel="Retour à la choré"><p className={s.empty}>Le fichier de cette vidéo n'est plus sur cet appareil. Supprime la vidéo de la choré, puis ajoute-la de nouveau.</p></Screen>
+  if (error) return <MissingFile path={video?.opfsPath} title="Vidéo introuvable" back={`/danse/${choreoId}`} backLabel="Retour à la choré">Le fichier de cette vidéo n'est plus sur cet appareil. Supprime la vidéo de la choré, puis ajoute-la de nouveau.</MissingFile>
 
   const playingParts = activeParts(st)
   const title = only ? (playingParts.length === st.parts.length && playingParts.length > 1 ? only.title : playingParts.map((p) => p.name).join(' + ')) : playingParts.length > 1 ? `${playingParts[0]!.name} à ${part.name}` : part.name

@@ -10,6 +10,7 @@ import { friendlyWriteError } from '../data/space'
 import { formatTime } from '../import/segments'
 import { useWakeLock } from '../player/useWakeLock'
 import { Button, IconButton } from '../ui/Button'
+import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { sortParts } from './data'
 import { initPractice, type PracticeState } from './practice'
@@ -223,7 +224,7 @@ function FilmScreen({ choreoId, videos, parts, tracks, volume, partId }: { chore
   }
   useEffect(() => { finishRef.current = () => void finish() })
 
-  if (missing) return <Screen title="Vidéo introuvable" back={`/danse/${choreoId}`} backLabel="Retour à la choré"><p className={s.empty}>Le fichier de cette vidéo n'est plus sur cet appareil.</p></Screen>
+  if (missing) return <MissingFile path={video.opfsPath} title="Vidéo introuvable" back={`/danse/${choreoId}`} backLabel="Retour à la choré">Le fichier de cette vidéo n'est plus sur cet appareil.</MissingFile>
 
   const live = step === 'idle' || step === 'count' || step === 'rec' || step === 'saving'
   const busy = step === 'count' || step === 'rec' || step === 'saving'

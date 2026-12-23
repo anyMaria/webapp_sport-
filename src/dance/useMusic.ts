@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getVideoFile } from '../data/opfs'
+import { getVideoFile, onFileAdded } from '../data/opfs'
 import { MusicPlayer } from './musicPlayer'
 import { practice, type PracticeState, type Range } from './practice'
 
@@ -24,6 +24,8 @@ export function useMusic({ path, ranges, st, onLoopEnd }: { path: string | undef
 
   useEffect(() => () => { player.current?.close(); player.current = null }, [])
 
+  const [arrived, setArrived] = useState(0)
+  useEffect(() => (path ? onFileAdded(path, () => setArrived((n) => n + 1)) : undefined), [path])
   useEffect(() => {
     if (!path) return
     let alive = true
@@ -33,7 +35,7 @@ export function useMusic({ path, ranges, st, onLoopEnd }: { path: string | undef
       .then(() => { if (alive) setLoaded({ path, error: null }) })
       .catch((e: Error) => { if (alive) setLoaded({ path, error: e.name === 'NotFoundError' ? "Le fichier de cette musique n'est plus sur cet appareil." : e.message }) })
     return () => { alive = false }
-  }, [path])
+  }, [path, arrived])
 
   const playing = ready && st.status === 'playing'
   const { run, rate } = st

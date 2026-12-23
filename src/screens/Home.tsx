@@ -12,6 +12,7 @@ import { weekDays, weekStatusLine } from '../motivation/streak'
 import { dayKey } from '../motivation/weeks'
 import { streakMessage, useMotivation } from '../motivation/useMotivation'
 import { originText, type Exercise, type VideoSource, type Workout } from '../data/types'
+import { SyncNotice } from '../sync/SyncNotice'
 import { APP_NAME } from '../lib/constants'
 import { useVideoStats } from '../data/useVideoStats'
 import { equipmentText, mergeEquipment } from '../library/equipment'
@@ -99,6 +100,7 @@ export function Home() {
         </div>
       </header>
 
+      <SyncNotice />
       {workouts.length === 0 ? (
         <section className={h.empty} aria-label="Premiers pas">
           <div>

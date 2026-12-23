@@ -12,6 +12,9 @@ import { Button, IconButton } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Waveform } from '../import/Waveform'
 import { deleteChoreo, deleteDanceVideo, deleteTrack, importDanceVideo, importTrack, LEVEL_LABEL, LEVELS, sortParts } from './data'
+import { openChoreo } from '../sync/engine'
+import { FileState, useEverywhere } from '../sync/FileState'
+import { SyncNotice } from '../sync/SyncNotice'
 import { Today } from './Today'
 import { deleteTake, extraTakes, KEEP_TAKES, MARK_LABEL, setMarkState, takeName } from './takes'
 import type { DanceVideo, Track } from './types'
@@ -33,6 +36,8 @@ export function ChoreoScreen() {
   const [askClean, setAskClean] = useState(false)
   const [canStore, setCanStore] = useState(true)
   useEffect(() => { void canStoreFiles().then(setCanStore) }, [])
+  useEffect(() => { void openChoreo(choreoId) }, [choreoId])
+  const everywhere = useEverywhere()
   const [confirm, setConfirm] = useState<'choreo' | DanceVideo | null>(null)
   const data = useLiveQuery(async () => {
     const [choreo, videos, parts, tracks, clips, takes, marks] = await Promise.all([
@@ -96,6 +101,7 @@ export function ChoreoScreen() {
       </div>
       {!canStore && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{NO_STORAGE}</p>}
       {musicErrors.map((e) => <p key={e} role="alert" className={[s.msg, s.msgErr].join(' ')}>{e}</p>)}
+      <SyncNotice />
       <Today />
       {marks.length > 0 && (
         <Card title={open.length ? `À retravailler · ${open.length}` : 'À retravailler'}>
@@ -136,9 +142,10 @@ export function ChoreoScreen() {
                   <div className={c.videoBody}>
                     <strong>{v.title}</strong>
                     <span className={c.meta}>{formatTime(v.durationSec)} · {formatBytes(v.sizeBytes)} · {n ? `${n} partie${n > 1 ? 's' : ''}` : 'pas encore découpée'}</span>
+                    <FileState path={v.opfsPath} />
                     {confirm !== null && confirm !== 'choreo' && confirm.id === v.id ? (
                       <div role="alertdialog" aria-label="Supprimer la vidéo" className={c.list}>
-                        <p className={s.msg}>Supprimer cette vidéo et ses parties ?</p>
+                        <p className={s.msg}>Supprimer cette vidéo, ses parties et ses prises ?{everywhere}</p>
                         <div className={s.actions}>
                           <Button variant="danger" onClick={() => { setConfirm(null); void deleteDanceVideo(v.id) }}>Supprimer</Button>
                           <Button onClick={() => setConfirm(null)}>Annuler</Button>
@@ -181,9 +188,10 @@ export function ChoreoScreen() {
                     <strong>{t.title}</strong>
                     <Waveform peaks={t.peaks} className={c.miniWave} />
                     <span className={c.meta}>{formatTime(t.durationSec)} · {matched ? 'calée sur la vidéo : mêmes parties' : n ? `${n} partie${n > 1 ? 's' : ''}` : videos.length ? 'pas encore calée sur la vidéo' : 'pas encore découpée'}</span>
+                    <FileState path={t.opfsPath} />
                     {dropTrack?.id === t.id ? (
                       <div role="alertdialog" aria-label="Supprimer la musique" className={c.list}>
-                        <p className={s.msg}>Supprimer cette musique et son découpage ?</p>
+                        <p className={s.msg}>Supprimer cette musique et son découpage ?{everywhere}</p>
                         <div className={s.actions}>
                           <Button variant="danger" onClick={() => { setDropTrack(null); void deleteTrack(t.id) }}>Supprimer</Button>
                           <Button onClick={() => setDropTrack(null)}>Annuler</Button>
@@ -270,7 +278,7 @@ export function ChoreoScreen() {
         </label>
         {confirm === 'choreo' ? (
           <div role="alertdialog" aria-label="Supprimer la choré" className={c.list}>
-            <p className={s.msg}>Supprimer « {choreo.title} », ses vidéos et ses parties ?</p>
+            <p className={s.msg}>Supprimer « {choreo.title} », ses vidéos et ses parties ?{everywhere}</p>
             <div className={s.actions}>
               <Button variant="danger" onClick={() => { void deleteChoreo(choreoId).then(() => nav('/danse', { replace: true })) }}>Supprimer</Button>
               <Button onClick={() => setConfirm(null)}>Annuler</Button>

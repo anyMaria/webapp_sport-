@@ -11,6 +11,8 @@ import type {
   Workout,
 } from './types'
 import type { Choreo, DancePart, DanceVideo, Mark, MusicClip, PracticeLog, Take, Track } from '../dance/types'
+import type { SyncConfig } from '../sync/engine'
+import type { SyncMeta } from '../sync/records'
 import { DEFAULT_SETTINGS } from './settings'
 
 export type SettingsRow = Settings & { id: 'main' }
@@ -33,6 +35,9 @@ export class AppDB extends Dexie {
   takes!: EntityTable<Take, 'id'>
   marks!: EntityTable<Mark, 'id'>
   practiceLogs!: EntityTable<PracticeLog, 'id'>
+  /** Synchronisation : propres à cet appareil, jamais sauvegardées ni envoyées. */
+  syncMeta!: EntityTable<SyncMeta, 'key'>
+  syncConfig!: EntityTable<SyncConfig, 'id'>
 
   constructor(name = 'webapp-sport') {
     super(name)
@@ -58,6 +63,7 @@ export class AppDB extends Dexie {
       marks: 'id, choreoId, videoId, state',
       practiceLogs: 'id, choreoId, startedAt',
     })
+    this.version(4).stores({ syncMeta: 'key', syncConfig: 'id' })
   }
 }
 

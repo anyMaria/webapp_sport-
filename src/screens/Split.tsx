@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Volume2, VolumeX, FastForward, ListOrdered, Merge, Pause, Play, Rewind, RotateCcw, Scissors, Sparkles, Timer, Trash2 } from 'lucide-react'
 import { db, loadSettings } from '../data/db'
 import type { VideoSource } from '../data/types'
+import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import {
   durationOf, fillGaps, formatTime, keptSegments, mergeWithNext, MIN_SEGMENT_SEC, moveBoundary, renumber, splitAt, wholeVideo, type Segment,
@@ -365,7 +366,7 @@ function SplitEditor({ source }: { source: VideoSource }) {
     nav(`/nommer/${source.id}`)
   }
 
-  if (error) return <Screen title="Vidéo introuvable"><p className={s.empty}>Cette vidéo n'est plus sur l'iPad.</p></Screen>
+  if (error) return <MissingFile path={source.opfsPath} title="Vidéo introuvable" back="/videos" backLabel="Retour à mes vidéos">Cette vidéo n'est plus sur cet appareil.</MissingFile>
 
   const replaceAll = (next: Segment[], note: string) => {
     // Coupes choisies par elle (rythme, repères) : rien à vérifier.

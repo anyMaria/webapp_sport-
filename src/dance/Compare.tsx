@@ -8,6 +8,7 @@ import { db } from '../data/db'
 import { formatTime } from '../import/segments'
 import { useWakeLock } from '../player/useWakeLock'
 import { Button, IconButton } from '../ui/Button'
+import { MissingFile, useEverywhere } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { correction } from './follow'
 import { initPractice, practice, type PracticePart } from './practice'
@@ -88,6 +89,7 @@ function Duo({ take, video, parts, marks, tracks }: { take: Take; video: DanceVi
   const ranges = useMemo(() => [range], [range])
   const [over, setOver] = useState(false)
   const [blend, setBlend] = useState(0.5)
+  const everywhere = useEverywhere()
   const [flip, setFlip] = useState(true)
   const [offset, setOffset] = useState(0)
   const [marking, setMarking] = useState(false)
@@ -152,7 +154,7 @@ function Duo({ take, video, parts, marks, tracks }: { take: Take; video: DanceVi
     setMarking(false)
   }
 
-  if (error || mine.error) return <Screen title="Vidéo introuvable" back={back} backLabel="Retour à la choré"><p className={s.empty}>{mine.error ? "Le fichier de cette prise n'est plus sur cet appareil." : "Le fichier de la vidéo du professeur n'est plus sur cet appareil."}</p></Screen>
+  if (error || mine.error) return <MissingFile path={mine.error ? take.opfsPath : video.opfsPath} title="Vidéo introuvable" back={back} backLabel="Retour à la choré">{mine.error ? "Le fichier de cette prise n'est plus sur cet appareil." : "Le fichier de la vidéo du professeur n'est plus sur cet appareil."}</MissingFile>
 
   const shown = marks.filter((m) => m.refSec >= range.startSec - 0.5 && m.refSec <= range.endSec + 0.5 && (m.state === 'open' || m.takeId === take.id))
   const pick = (on: boolean) => [c.pick, on ? c.pickOn : ''].join(' ')
@@ -261,7 +263,7 @@ function Duo({ take, video, parts, marks, tracks }: { take: Take; video: DanceVi
         </div>
         {dropping && (
           <div role="alertdialog" aria-label="Supprimer la prise" className={c.list}>
-            <p className={s.msg}>Supprimer cette prise ? Les erreurs marquées restent dans « À retravailler ».</p>
+            <p className={s.msg}>Supprimer cette prise ? Les erreurs marquées restent dans « À retravailler ».{everywhere}</p>
             <div className={s.actions}>
               <Button variant="danger" onClick={() => { nav(back, { replace: true }); void deleteTake(take.id) }}>Supprimer</Button>
               <Button onClick={() => setDropping(false)}>Annuler</Button>

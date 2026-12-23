@@ -116,3 +116,50 @@ export async function openFileWriter(name: string): Promise<FileWriter> {
     close: async () => { try { await send({}) } finally { worker.terminate() } },
   }
 }
+
+export async function listFiles(): Promise<string[]> {
+  const out: string[] = []
+  try {
+    const root = (await navigator.storage.getDirectory()) as FileSystemDirectoryHandle & { keys(): AsyncIterable<string> }
+    for await (const name of root.keys()) out.push(name)
+  } catch {
+    /* stockage refusé */
+  }
+  return out
+}
+
+/** Range un téléchargement au fil de l'eau. Le fichier ne prend son vrai nom qu'une fois complet. */
+export async function writeFromStream(name: string, body: ReadableStream<Uint8Array<ArrayBuffer>>, size: number, onProgress: (ratio: number) => void): Promise<void> {
+  const part = `${name}.part`
+  let done = 0
+  try {
+    const out = await openFileWriter(part)
+    const reader = body.getReader()
+    try {
+      for (;;) {
+        const r = await reader.read()
+        if (r.done) break
+        await out.write(new Blob([r.value]))
+        done += r.value.byteLength
+        onProgress(size ? Math.min(1, done / size) : 0)
+      }
+    } finally {
+      await out.close()
+    }
+    if (done !== size) throw new Error('Le téléchargement est incomplet. Réessaie.')
+    const fh = (await (await navigator.storage.getDirectory()).getFileHandle(part)) as FileSystemFileHandle & { move?(name: string): Promise<void> }
+    if (fh.move) await fh.move(name)
+    else await writeVideoFile(await fh.getFile(), name)
+  } finally {
+    await removeVideoFile(part)
+  }
+}
+
+/** Prévient les écrans ouverts qu'un fichier vient d'arriver. */
+const ADDED = 'opfs-added'
+export const announceFile = (path: string) => window.dispatchEvent(new CustomEvent(ADDED, { detail: path }))
+export function onFileAdded(path: string, run: () => void): () => void {
+  const on = (e: Event) => { if ((e as CustomEvent<string>).detail === path) run() }
+  window.addEventListener(ADDED, on)
+  return () => window.removeEventListener(ADDED, on)
+}

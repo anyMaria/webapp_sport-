@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, ChevronLeft, FastForward, Pause, Play, Rewind, RotateCcw, Scissors, Trash2 } from 'lucide-react'
-import { Screen } from '../app/Screen'
 import {
   defaultName, durationOf, fillGaps, formatTime, keptSegments, mergeWithNext, MIN_SEGMENT_SEC, moveBoundary, renumber, splitAt, wholeVideo, type Segment,
 } from '../import/segments'
 import { Timeline } from '../import/Timeline'
 import { Button, IconButton } from '../ui/Button'
 import { Switch } from '../ui/Switch'
+import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { nearestOne, type Beat } from './tempo'
 import s from '../app/app.module.css'
@@ -157,7 +157,7 @@ export function CutEditor({ item, back, save: store }: { item: Cuttable; back: s
     nav(back)
   }
 
-  if (error) return <Screen title={music ? 'Musique introuvable' : 'Vidéo introuvable'} back={back} backLabel="Retour à la choré"><p className={s.empty}>Le fichier n'est plus sur cet appareil.</p></Screen>
+  if (error) return <MissingFile path={item.opfsPath} title={music ? 'Musique introuvable' : 'Vidéo introuvable'} back={back} backLabel="Retour à la choré">Le fichier n'est plus sur cet appareil.</MissingFile>
 
   const media = {
     src: url ?? undefined,

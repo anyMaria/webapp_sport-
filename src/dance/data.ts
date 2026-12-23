@@ -41,6 +41,15 @@ export async function saveCuts(video: DanceVideo, segs: Segment[], d: AppDB = ap
   })
 }
 
+/** « Réussi à cette vitesse » : garde la meilleure, et fait avancer le niveau. */
+export async function markPassed(partIds: string[], rate: number, d: AppDB = appDb): Promise<void> {
+  await d.danceParts.where('id').anyOf(partIds).modify((p) => {
+    p.bestRate = Math.max(p.bestRate ?? 0, rate)
+    if (rate >= 1) p.level = 'known'
+    else if (p.level === 'new') p.level = 'learning'
+  })
+}
+
 /** Parties dans l'ordre : vidéo la plus ancienne d'abord, puis l'ordre du découpage. */
 export function sortParts(parts: DancePart[], videos: DanceVideo[]): DancePart[] {
   const rank = new Map([...videos].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((v, i) => [v.id, i]))

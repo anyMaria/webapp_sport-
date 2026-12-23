@@ -12,6 +12,7 @@ import { Button, IconButton } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Waveform } from '../import/Waveform'
 import { deleteChoreo, deleteDanceVideo, deleteTrack, importDanceVideo, importTrack, LEVEL_LABEL, LEVELS, sortParts } from './data'
+import { Today } from './Today'
 import { deleteTake, extraTakes, KEEP_TAKES, MARK_LABEL, setMarkState, takeName } from './takes'
 import type { DanceVideo, Track } from './types'
 import s from '../app/app.module.css'
@@ -95,6 +96,7 @@ export function ChoreoScreen() {
       </div>
       {!canStore && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{NO_STORAGE}</p>}
       {musicErrors.map((e) => <p key={e} role="alert" className={[s.msg, s.msgErr].join(' ')}>{e}</p>)}
+      <Today />
       {marks.length > 0 && (
         <Card title={open.length ? `À retravailler · ${open.length}` : 'À retravailler'}>
           {open.length === 0 && <p className={s.empty}>Plus rien à reprendre. Filme-toi de nouveau quand tu veux.</p>}
@@ -124,7 +126,7 @@ export function ChoreoScreen() {
       )}
       <div className={c.cols}>
         <Card title="Vidéos du professeur">
-          {videos.length === 0 && <p className={s.empty}>Ajoute la vidéo du professeur. Tu pourras ensuite la couper en petites parties.</p>}
+          {videos.length === 0 && <p className={s.empty}>Ajoute la vidéo du professeur. Tu pourras ensuite la couper en petites parties. Si c'est toi qui filmes le cours, place-toi derrière le prof : tu verras les pas dans le bon sens.</p>}
           <div className={c.list}>
             {videos.map((v) => {
               const n = parts.filter((p) => p.videoId === v.id).length
@@ -215,7 +217,7 @@ export function ChoreoScreen() {
               <div key={p.id} className={c.part}>
                 <span className={c.partText}>
                   <strong>{p.name}</strong>
-                  <span className={c.meta}>{formatTime(p.startSec)} – {formatTime(p.endSec)}</span>
+                  <span className={c.meta}>{formatTime(p.startSec)} – {formatTime(p.endSec)}{p.bestRate ? ` · réussie à ${String(p.bestRate).replace('.', ',')}x` : ''}</span>
                 </span>
                 <button
                   type="button"

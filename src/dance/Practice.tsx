@@ -12,11 +12,14 @@ import { Stepper } from '../ui/Stepper'
 import { Switch } from '../ui/Switch'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { Waveform } from '../import/Waveform'
-import { clipsOf, partsOnTrack, sortParts } from './data'
+import { CountsBox, useCounts } from './Counts'
+import { clipsOf, markPassed, partsOnTrack, sortParts } from './data'
+import { usePracticeLog } from './log'
 import { PracticeVideo } from './PracticeVideo'
 import { activeParts, canNext, canPrev, canStep, fromOffset, GAPS, initPractice, loopsToClimb, practice, RATES, rangesOf, toOffset, totalSec, type PracticePart, type Range } from './practice'
 import { MARK_LABEL, setMarkState } from './takes'
 import { rangeOfMark } from './time'
+import { shiftBeat } from './tempo'
 import type { DanceVideo, Mark, Track } from './types'
 import { useMusic } from './useMusic'
 import s from '../app/app.module.css'
@@ -60,9 +63,9 @@ export function Listen() {
   const [wanted, setCuts] = useState<Cuts>('video')
   const data = useLiveQuery(async () => {
     const [track, clips, settings] = await Promise.all([db.tracks.get(trackId), db.musicClips.where('trackId').equals(trackId).toArray(), loadSettings()])
-    if (!track) return { track, fromVideo: [], own: [], cut: false, volume: 0 }
+    if (!track) return { track, matched: undefined, fromVideo: [], own: [], cut: false, volume: 0 }
     const [videos, parts] = await Promise.all([db.danceVideos.where('choreoId').equals(track.choreoId).toArray(), db.danceParts.where('choreoId').equals(track.choreoId).toArray()])
-    return { track, fromVideo: partsOnTrack(track, videos, parts), own: clipsOf(track, clips).map((x) => ({ ...x, videoId: trackId })), cut: clips.length > 0, volume: settings.beepVolume }
+    return { track, matched: videos.find((v) => v.trackId === trackId && v.musicOffsetSec !== undefined && v.beat), fromVideo: partsOnTrack(track, videos, parts), own: clipsOf(track, clips).map((x) => ({ ...x, videoId: trackId })), cut: clips.length > 0, volume: settings.beepVolume }
   }, [trackId])
   if (!data) return null
   if (!data.track) return <Screen title="Musique introuvable" back="/danse" backLabel="Retour à mes chorés"><p className={s.empty}>Cette musique n'est plus sur cet appareil.</p></Screen>
@@ -70,7 +73,7 @@ export function Listen() {
   const cuts: Cuts = data.fromVideo.length ? wanted : 'music'
   return (
     <Player
-      key={cuts} choreoId={data.track.choreoId} videos={NO_VIDEO} tracks={[data.track]} parts={cuts === 'video' ? data.fromVideo : data.own} partId={null} volume={data.volume} only={data.track}
+      key={cuts} choreoId={data.track.choreoId} videos={NO_VIDEO} tracks={[data.track]} parts={cuts === 'video' ? data.fromVideo : data.own} partId={null} volume={data.volume} only={data.track} matched={data.matched}
       cuts={data.fromVideo.length && data.cut ? { value: cuts, onChange: setCuts } : undefined}
     />
   )
@@ -81,11 +84,13 @@ interface CutsChoice { value: Cuts; onChange: (c: Cuts) => void }
 type Sound = 'video' | 'music' | 'off'
 const NO_VIDEO: DanceVideo[] = []
 
-function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, mark }: { choreoId: string; videos: DanceVideo[]; tracks: Track[]; parts: PracticePart[]; partId: string | null; volume: number; only?: Track; cuts?: CutsChoice; mark?: Mark }) {
+function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, mark, matched }: { choreoId: string; videos: DanceVideo[]; tracks: Track[]; parts: PracticePart[]; partId: string | null; volume: number; only?: Track; cuts?: CutsChoice; mark?: Mark; matched?: DanceVideo }) {
   const nav = useNavigate()
   const [st, send] = useReducer(practice, undefined, () => { const init = initPractice(parts, partId, only ? 'music' : 'video'); return mark ? { ...init, rate: 0.5 } : init })
   const [wanted, setWanted] = useState<Sound>('music')
   const [hidden, setHidden] = useState(false)
+  const [counting, setCounting] = useState(true)
+  const [click, setClick] = useState(false)
   const [left, setLeft] = useState(0)
   const [offset, setOffset] = useState(0)
   const videoEl = useRef<HTMLVideoElement>(null)
@@ -109,6 +114,13 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
   const total = totalSec(ranges)
   const busy = st.status === 'playing' || st.status === 'gap'
   useWakeLock(busy)
+
+  usePracticeLog(choreoId, busy, st.loops)
+
+  /** Où on en est, dans le temps de la vidéo (ou de la chanson en musique seule). */
+  const now = () => (withMusic ? fromOffset(ranges, music.offset()).t : videoEl.current?.currentTime ?? 0)
+  const beat = useMemo(() => (only ? matched?.beat && shiftBeat(matched.beat, matched.musicOffsetSec ?? 0) : video?.beat), [only, matched, video?.beat])
+  const count = useCounts({ beat: counting ? beat : undefined, at: now, end: () => ranges.find((r) => now() < r.endSec)?.endSec ?? 0, rate: st.rate, playing: st.status === 'playing', click, volume })
 
   // Décompte entre deux boucles, avec un bip sur les trois dernières secondes et un long au départ.
   const { status, run, gapSec } = st
@@ -194,6 +206,9 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
   const playingParts = activeParts(st)
   const title = only ? (playingParts.length === st.parts.length && playingParts.length > 1 ? only.title : playingParts.map((p) => p.name).join(' + ')) : playingParts.length > 1 ? `${playingParts[0]!.name} à ${part.name}` : part.name
   const climbLeft = loopsToClimb(st)
+  /** Une vraie partie, qu'on peut marquer réussie : pas une vidéo entière ni une erreur à reprendre. */
+  const cuttable = !only && !mark && part.id !== part.videoId
+  const best = parts.find((p) => p.id === part.id)?.bestRate
   const pick = (on: boolean) => [c.pick, on ? c.pickOn : ''].join(' ')
   const setClimb = (climb: Partial<typeof st.climb>) => send({ type: 'SET_CLIMB', on: true, climb })
 
@@ -206,6 +221,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
           onLoopEnd={() => send({ type: 'LOOP_END' })} onStopped={() => send({ type: 'PAUSE' })}
         />}
         {noImage && track && <MusicStage track={track} ranges={musicRanges} offset={offset} parts={only ? st.parts : null} picked={st.picked ?? []} cuts={cuts} onPick={(ids) => send({ type: 'PICK', ids })} />}
+        {count !== null && <span className={[c.count, count === 1 ? c.countOne : ''].join(' ')} aria-hidden="true">{count}</span>}
         {status === 'gap' && <div className={c.countdown}><strong>{left}</strong><span>{title}</span></div>}
       </div>
 
@@ -264,6 +280,12 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
           <div className={c.four}>
             {RATES.map((r) => <button key={r} type="button" className={pick(st.rate === r)} aria-pressed={st.rate === r} onClick={() => send({ type: 'SET_RATE', rate: r })}>{fmt(r)}x</button>)}
           </div>
+          {cuttable && (
+            <>
+              <Button onClick={() => void markPassed(playingParts.map((p) => p.id), st.rate)}><Check size={20} aria-hidden="true" />Réussi à {fmt(st.rate)}x</Button>
+              {best !== undefined && <span className={ui.hint} role="status">Meilleure vitesse de {part.name} : {fmt(best)}x.</span>}
+            </>
+          )}
         </div>
 
         {!only && !mark && <div className={c.box}>
@@ -271,10 +293,25 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
           {st.chain && (
             <div className={c.boxBody}>
               <span className={ui.hint}>{canStep(st) ? `Quand ça passe, on ajoute « ${st.parts[st.index + 1]!.name} ».` : 'Toutes les parties de cette vidéo y sont.'}</span>
-              {canStep(st) && <Button variant="primary" onClick={() => send({ type: 'STEP_OK' })}><Check size={20} aria-hidden="true" />C'est bon</Button>}
+              {canStep(st) && <Button variant="primary" onClick={() => { void markPassed(playingParts.map((p) => p.id), st.rate); send({ type: 'STEP_OK' }) }}><Check size={20} aria-hidden="true" />C'est bon</Button>}
             </div>
           )}
         </div>}
+
+        {cuttable && st.parts.filter((p) => p.videoId === part.videoId).length > 1 && (
+          <div className={c.box}>
+            <div className={c.line}><span>Mélanger les parties</span><Switch label="Mélanger les parties" on={st.shuffle} onChange={(on) => send({ type: 'SET_SHUFFLE', on })} /></div>
+            {st.shuffle && <div className={c.boxBody}><span className={ui.hint}>Une partie au hasard à chaque boucle. C'est plus dur, et ça se retient mieux.</span></div>}
+          </div>
+        )}
+
+        {video && <CountsBox key={video.id} video={video} playing={st.status === 'playing'} at={now} show={counting} setShow={setCounting} click={click} setClick={setClick} onPlay={toggle} />}
+        {only && beat && (
+          <div className={c.box}>
+            <div className={c.line}><span>Compter de 1 à 8</span><Switch label="Compter de 1 à 8" on={counting} onChange={setCounting} /></div>
+            {counting && <div className={c.line}><span>Entendre chaque temps</span><Switch label="Entendre chaque temps" on={click} onChange={setClick} /></div>}
+          </div>
+        )}
 
         <div className={c.group} role="group" aria-label="Pause entre deux boucles">
           <span className={ui.label}>Pause entre deux boucles</span>

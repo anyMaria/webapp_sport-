@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppDB } from '../data/db'
 import { exportBackup, parseBackup, restoreBackup } from '../data/backup'
 import { renumber, splitAt, wholeVideo } from '../import/segments'
-import { clipsOf, createChoreo, deleteChoreo, deleteTrack, partsOnTrack, saveCuts, saveTrackCuts, sortParts } from './data'
+import { clipsOf, createChoreo, deleteChoreo, deleteTrack, markPassed, partsOnTrack, saveCuts, saveTrackCuts, sortParts } from './data'
 import type { DanceVideo, Track } from './types'
 
 const removed: string[] = []
@@ -114,6 +114,19 @@ describe('données Danse', () => {
     await restoreBackup(d, parseBackup(JSON.stringify(old)))
     expect([await d.choreos.count(), await d.danceParts.count()]).toEqual([1, 3])
     expect((await d.thumbs.toArray()).map((t) => t.id)).toEqual(['t-v1'])
+  })
+})
+
+describe('meilleure vitesse', () => {
+  it('garde la plus haute et fait avancer le niveau', async () => {
+    const d = fresh()
+    await filled(d)
+    const [p] = await d.danceParts.toArray()
+    await markPassed([p!.id], 0.75, d)
+    await markPassed([p!.id], 0.5, d)
+    expect(await d.danceParts.get(p!.id)).toMatchObject({ bestRate: 0.75, level: 'learning' })
+    await markPassed([p!.id], 1, d)
+    expect(await d.danceParts.get(p!.id)).toMatchObject({ bestRate: 1, level: 'known' })
   })
 })
 

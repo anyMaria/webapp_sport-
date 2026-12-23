@@ -8,6 +8,7 @@ import { Thumb } from '../library/Thumb'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { createChoreo } from './data'
+import { Today } from './Today'
 import s from '../app/app.module.css'
 import f from '../screens/importScreen.module.css'
 import c from './dance.module.css'
@@ -52,6 +53,7 @@ export function Choreos() {
       ) : (
         <div className={s.actions}><Button variant="primary" onClick={() => setAdding(true)}><Plus size={22} aria-hidden="true" />Nouvelle choré</Button></div>
       )}
+      <Today />
       <div className={c.cards}>
         {cards.map(({ choreo, thumbId, total, known, todo }) => (
           <Link key={choreo.id} to={`/danse/${choreo.id}`} className={c.choreo}>

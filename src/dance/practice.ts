@@ -5,7 +5,7 @@ import type { DancePart } from './types'
 export const RATES = [0.25, 0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5]
 export const GAPS = [0, 3, 5, 10]
 
-export type PracticePart = Pick<DancePart, 'id' | 'videoId' | 'name' | 'startSec' | 'endSec'>
+export type PracticePart = Pick<DancePart, 'id' | 'videoId' | 'name' | 'startSec' | 'endSec' | 'bestRate'>
 export interface Range { startSec: number; endSec: number }
 
 /** « Vitesse qui monte » : de `from` à `to`, par `step`, après `loops` boucles. En centièmes de vitesse (50 = 0,5x). */
@@ -20,6 +20,8 @@ export interface PracticeState {
   index: number
   /** « Enchaîner » : de la première partie de la vidéo jusqu'à la partie en cours. */
   chain: boolean
+  /** « Mélanger » : une autre partie de la même vidéo, au hasard, à chaque boucle. */
+  shuffle: boolean
   /** Parties choisies une par une (musique seule) ; remplace `index` et `chain`. */
   picked: string[] | null
   rate: number
@@ -47,6 +49,7 @@ export type PracticeEvent =
   | { type: 'SET_GAP'; gapSec: number }
   | { type: 'SET_CLIMB'; on: boolean; climb?: Partial<Climb> }
   | { type: 'SET_CHAIN'; on: boolean }
+  | { type: 'SET_SHUFFLE'; on: boolean }
   | { type: 'PICK'; ids: string[] }
 
 export function initPractice(parts: PracticePart[], partId?: string | null, mode: 'video' | 'music' = 'video'): PracticeState {
@@ -54,7 +57,7 @@ export function initPractice(parts: PracticePart[], partId?: string | null, mode
   const index = Math.max(0, parts.findIndex((p) => p.id === partId))
   return {
     status: 'ready', pausedFrom: 'playing', parts, index, picked: music && parts[index] ? [parts[index].id] : null,
-    chain: false, rate: 1, gapSec: music ? 0 : 3, climb: DEFAULT_CLIMB, climbOn: false, loops: 0, stepLoops: 0, run: 0,
+    chain: false, shuffle: false, rate: 1, gapSec: music ? 0 : 3, climb: DEFAULT_CLIMB, climbOn: false, loops: 0, stepLoops: 0, run: 0,
   }
 }
 
@@ -84,6 +87,14 @@ export const loopsToClimb = (s: PracticeState) => (s.climbOn && Math.round(s.rat
 /** Partie d'avant ou d'après ; en choix libre, elle devient la seule choisie. */
 const goTo = (s: PracticeState, index: number) => onNewExtract({ ...s, index, picked: s.picked && [s.parts[index]!.id] })
 
+/** Autre partie de la même vidéo, tirée du numéro de départ : même état, même tirage. */
+function otherPart(s: PracticeState): number {
+  const pool = s.parts.map((p, i) => ({ p, i })).filter(({ p, i }) => i !== s.index && p.videoId === s.parts[s.index]?.videoId)
+  let h = (s.run + 1) * 2654435761
+  h = ((h ^ (h >>> 15)) * 2246822519) >>> 0
+  return pool.length ? pool[(h ^ (h >>> 13)) % pool.length >>> 0]?.i ?? pool[0]!.i : s.index
+}
+
 const fromStart = (s: PracticeState): PracticeState => ({ ...s, status: s.gapSec > 0 ? 'gap' : 'playing', run: s.run + 1 })
 
 /** Nouvel extrait : si on répétait, ça repart tout de suite dessus ; sinon on attend « Lecture ». */
@@ -103,6 +114,7 @@ export function practice(s: PracticeState, e: PracticeEvent): PracticeState {
         next.rate = Math.min(s.climb.to, Math.round(s.rate * 100) + s.climb.step) / 100
         next.stepLoops = 0
       }
+      if (s.shuffle) next.index = otherPart(s)
       return fromStart(next)
     }
     case 'GAP_DONE':
@@ -134,9 +146,13 @@ export function practice(s: PracticeState, e: PracticeEvent): PracticeState {
       // Il reste toujours au moins une partie à jouer.
       return picked.length ? onNewExtract({ ...s, picked, index: s.parts.findIndex((p) => p.id === picked[0]) }) : s
     }
+    case 'SET_SHUFFLE': {
+      const next = { ...s, shuffle: e.on, chain: false }
+      return s.chain && chainStart(s) !== s.index ? onNewExtract(next) : next
+    }
     case 'SET_CHAIN': {
       if (e.on === s.chain) return s
-      const next = { ...s, chain: e.on }
+      const next = { ...s, chain: e.on, shuffle: false }
       // Sur la première partie, l'extrait ne change pas : inutile de couper la lecture.
       return chainStart(s) === s.index ? next : onNewExtract(next)
     }

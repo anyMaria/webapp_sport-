@@ -8,6 +8,26 @@ const run = (s: PracticeState, ...ev: PracticeEvent[]) => ev.reduce(practice, s)
 const start = { type: 'START' } as const
 const loop: PracticeEvent[] = [{ type: 'LOOP_END' }, { type: 'GAP_DONE' }]
 
+describe('mélanger', () => {
+  it('change de partie à chaque boucle, sans quitter la vidéo ni remettre le compteur à zéro', () => {
+    let s = run(initPractice(parts), { type: 'SET_SHUFFLE', on: true }, start, { type: 'GAP_DONE' })
+    const seen = new Set<string>()
+    for (let i = 0; i < 40; i++) {
+      const before = s.index
+      s = run(s, ...loop)
+      expect(s.index).not.toBe(before)
+      seen.add(s.parts[s.index]!.id)
+    }
+    expect([...seen].sort()).toEqual(['a', 'b', 'c'])
+    expect(s.loops).toBe(40)
+  })
+  it('ne se combine pas avec « Enchaîner »', () => {
+    const s = run(initPractice(parts, 'b'), { type: 'SET_CHAIN', on: true }, { type: 'SET_SHUFFLE', on: true })
+    expect(s).toMatchObject({ chain: false, shuffle: true })
+    expect(run(s, { type: 'SET_CHAIN', on: true })).toMatchObject({ chain: true, shuffle: false })
+  })
+})
+
 describe('répétition', () => {
   it('décompte, lecture, puis boucle sans fin', () => {
     let s = run(initPractice(parts), start)

@@ -7,7 +7,9 @@ import {
 } from '../import/segments'
 import { Timeline } from '../import/Timeline'
 import { Button, IconButton } from '../ui/Button'
+import { Switch } from '../ui/Switch'
 import { useOpfsUrl } from '../video/useOpfsUrl'
+import { nearestOne, type Beat } from './tempo'
 import s from '../app/app.module.css'
 import c from '../import/import.module.css'
 import d from './dance.module.css'
@@ -19,6 +21,8 @@ export interface Cuttable {
   durationSec: number
   draftSegs?: Segment[]
   peaks?: number[]
+  /** Tempo de la vidéo : permet de couper pile sur un « 1 ». */
+  beat?: Beat
 }
 
 const PREFIX = 'Partie'
@@ -45,6 +49,7 @@ export function CutEditor({ item, back, save: store }: { item: Cuttable; back: s
   const [pos, setPos] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [rate, setRate] = useState(1)
+  const [snap, setSnap] = useState(true)
   const [msg, setMsg] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   /** Dernier instant demandé pendant un glissement, quand la vidéo n'a pas fini le saut précédent. */
@@ -109,7 +114,7 @@ export function CutEditor({ item, back, save: store }: { item: Cuttable; back: s
   const changeRate = (r: number) => { setRate(r); if (el.current) el.current.playbackRate = r }
 
   const cutHere = () => {
-    const t = now()
+    const t = item.beat && snap ? nearestOne(item.beat, now()) : now()
     const host = segs.find((x) => t > x.startSec && t < x.endSec)
     const cut = host ? splitAt(segs, host.id, t, PREFIX) : segs
     if (!host || cut === segs) { setMsg('Trop près d’une autre coupe : il faut au moins 1 s entre deux coupes.'); return }
@@ -214,6 +219,7 @@ export function CutEditor({ item, back, save: store }: { item: Cuttable; back: s
         <div className={c.side}>
           <div className={c.card}>
             <Button variant="primary" className={[c.cut, d.cutFloat].join(' ')} disabled={!url} onClick={cutHere}><Scissors size={22} aria-hidden="true" />Couper ici · {clock(pos)}</Button>
+            {item.beat && <div className={d.line}><span>Couper pile sur un « 1 »</span><Switch label="Couper pile sur un 1" on={snap} onChange={setSnap} /></div>}
             {msg && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{msg}</p>}
             {sel && (
               <label className={c.field}>Nom de la partie sélectionnée

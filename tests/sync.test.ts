@@ -7,6 +7,8 @@ const ID2 = '21111111-2222-4333-8444-555555555555'
 let objects: Map<string, { body: string; size: number; etag: string }>
 let seen: Request[]
 let status = 0
+/** Comme Cloudflare quand il compresse la réponse : marque affaiblie, ou absente. */
+let weaken: (etag: string) => string | null = (e) => e
 
 async function fakeS3(input: Request | string, init?: RequestInit): Promise<Response> {
   const req = new Request(input, init)
@@ -19,7 +21,7 @@ async function fakeS3(input: Request | string, init?: RequestInit): Promise<Resp
     const from = Number(url.searchParams.get('continuation-token') ?? 0)
     const page = all.slice(from, from + 2)
     const more = from + 2 < all.length
-    return new Response(`<ListBucketResult><IsTruncated>${more}</IsTruncated>${page.map(([k, o]) => `<Contents><Key>${k}</Key><Size>${o.size}</Size></Contents>`).join('')}${more ? `<NextContinuationToken>${from + 2}</NextContinuationToken>` : ''}</ListBucketResult>`)
+    return new Response(`<ListBucketResult><IsTruncated>${more}</IsTruncated>${page.map(([k, o]) => `<Contents><Key>${k}</Key><Size>${o.size}</Size><ETag>${o.etag.replace(/"/g, '&quot;')}</ETag></Contents>`).join('')}${more ? `<NextContinuationToken>${from + 2}</NextContinuationToken>` : ''}</ListBucketResult>`)
   }
   const old = objects.get(key)
   if (req.method === 'PUT') {
@@ -32,7 +34,8 @@ async function fakeS3(input: Request | string, init?: RequestInit): Promise<Resp
   }
   if (req.method === 'DELETE') { objects.delete(key); return new Response(null, { status: 204 }) }
   if (!old) return new Response('', { status: 404 })
-  return new Response(req.method === 'HEAD' ? null : old.body, { headers: { etag: old.etag, 'content-length': String(old.size) } })
+  const etag = weaken(old.etag)
+  return new Response(req.method === 'HEAD' ? null : old.body, { headers: { ...(etag ? { etag } : {}), 'content-length': String(old.size) } })
 }
 
 async function call(method: string, action: string, body?: unknown, code: string | undefined = CODE) {
@@ -48,6 +51,7 @@ beforeEach(() => {
   objects = new Map()
   seen = []
   status = 0
+  weaken = (e) => e
   for (const [k, v] of Object.entries({ S3_ENDPOINT: 'https://compte.example.com/', S3_BUCKET: 'seau', S3_ACCESS_KEY_ID: 'CLE', S3_SECRET_ACCESS_KEY: 'SECRET', SYNC_CODE: CODE })) vi.stubEnv(k, v)
   vi.stubGlobal('fetch', fakeS3)
 })
@@ -71,6 +75,19 @@ describe('api/sync', () => {
     expect((await call('PUT', 'state', { etag: first.json.etag, state: { v: 3 } })).status).toBe(200)
     expect((await call('PUT', 'state', { etag: first.json.etag, state: { v: 4 } })).status).toBe(412)
     expect((await call('GET', 'state')).json.state).toEqual({ v: 3 })
+  })
+  it.each([['affaiblie', (e: string) => `W/${e}`], ['absente', () => null]])('écrit encore quand la marque de version revient %s', async (_, how) => {
+    await call('PUT', 'state', { etag: null, state: { v: 1 } })
+    weaken = how
+    for (let v = 2; v < 5; v++) {
+      const { etag } = (await call('GET', 'state')).json
+      expect((await call('PUT', 'state', { etag, state: { v } })).status).toBe(200)
+      // Une vraie écriture dépassée reste refusée.
+      expect((await call('PUT', 'state', { etag, state: { v: 99 } })).status).toBe(412)
+    }
+    const { json } = await call('GET', 'state')
+    expect(json.state).toEqual({ v: 4 })
+    expect(json).not.toHaveProperty('stateEtag')
   })
   it('compte toute la place occupée, page par page', async () => {
     for (let i = 0; i < 5; i++) objects.set(`files/${ID.slice(0, -1)}${i}`, { body: '', size: 100, etag: 'x' })

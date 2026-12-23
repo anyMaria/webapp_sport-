@@ -52,10 +52,20 @@ class Refused extends Error { constructor(readonly code: number, message: string
 /** Refus du stockage : on dit lequel, sans jamais recopier sa réponse (elle peut contenir l'identifiant de la clé). */
 const s3Error = (r: Response) => new Refused(502, r.status === 403 || r.status === 401 ? 'Le stockage refuse les clés.' : r.status === 404 ? "L'espace de stockage est introuvable." : `Le stockage répond ${r.status}.`)
 
+/**
+ * Marque de version telle que « if-match » l'attend. Cloudflare compresse l'état en route et rend alors une marque
+ * affaiblie (W/"…"), voire aucune : renvoyée telle quelle, elle ne correspond jamais et toute écriture est refusée (412).
+ */
+const strongEtag = (value: string | null | undefined): string | null => {
+  const hash = value?.replace(/&quot;|&#34;/g, '"').trim().replace(/^W\//, '').replace(/^"|"$/g, '')
+  return hash ? `"${hash}"` : null
+}
+
 /** Tous les objets, avec leur taille : la place réellement occupée. */
-async function listAll(s3: AwsClient): Promise<{ files: Record<string, number>; usedBytes: number }> {
+async function listAll(s3: AwsClient): Promise<{ files: Record<string, number>; usedBytes: number; stateEtag: string | null }> {
   const files: Record<string, number> = {}
   let usedBytes = 0
+  let stateEtag: string | null = null
   let token = ''
   do {
     const r = await s3.fetch(`${base()}?list-type=2&max-keys=1000${token ? `&continuation-token=${encodeURIComponent(token)}` : ''}`)
@@ -66,10 +76,11 @@ async function listAll(s3: AwsClient): Promise<{ files: Record<string, number>; 
       const size = Number(/<Size>(\d+)<\/Size>/.exec(item!)?.[1] ?? 0)
       usedBytes += size
       if (key.startsWith('files/')) files[key.slice(6)] = size
+      else if (key === STATE) stateEtag = strongEtag(/<ETag>([^<]*)<\/ETag>/.exec(item!)?.[1])
     }
     token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? (/<NextContinuationToken>([^<]*)<\/NextContinuationToken>/.exec(xml)?.[1] ?? '').replace(/&amp;/g, '&') : ''
   } while (token)
-  return { files, usedBytes }
+  return { files, usedBytes, stateEtag }
 }
 
 async function signed(s3: AwsClient, id: string, method: 'GET' | 'PUT'): Promise<string> {
@@ -87,19 +98,19 @@ async function run(action: string, method: string, body: Record<string, unknown>
   switch (`${method} ${action}`) {
     case 'GET state': {
       // La liste d'abord : un fichier listé a toujours sa fiche dans l'état lu ensuite.
-      const all = await listAll(s3)
+      const { stateEtag, ...all } = await listAll(s3)
       const r = await s3.fetch(`${base()}/${STATE}`)
       if (r.status === 404) return { etag: null, state: null, ...all }
       if (!r.ok) throw s3Error(r)
-      return { etag: r.headers.get('etag'), state: await r.json(), ...all }
+      return { etag: strongEtag(r.headers.get('etag')) ?? stateEtag, state: await r.json(), ...all }
     }
     case 'PUT state': {
       const { etag, state } = body
       if (!state || typeof state !== 'object' || (etag !== null && typeof etag !== 'string')) throw new Refused(400, 'Demande incomplète.')
-      const r = await s3.fetch(`${base()}/${STATE}`, { method: 'PUT', body: JSON.stringify(state), headers: { 'content-type': 'application/json', ...(etag ? { 'if-match': etag as string } : { 'if-none-match': '*' }) } })
+      const r = await s3.fetch(`${base()}/${STATE}`, { method: 'PUT', body: JSON.stringify(state), headers: { 'content-type': 'application/json', ...(etag ? { 'if-match': strongEtag(etag as string)! } : { 'if-none-match': '*' }) } })
       if (r.status === 412) throw new Refused(412, 'Un autre appareil vient d’écrire.')
       if (!r.ok) throw s3Error(r)
-      return { etag: r.headers.get('etag') }
+      return { etag: strongEtag(r.headers.get('etag')) }
     }
     case 'POST upload': {
       const files = body.files as { fileId?: unknown; sizeBytes?: unknown; mime?: unknown }[]

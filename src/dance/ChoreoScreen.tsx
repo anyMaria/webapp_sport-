@@ -285,7 +285,7 @@ export function ChoreoScreen() {
                     <FileState path={t.opfsPath} />
                     <div className={s.actions}>
                       {videos[0] && <Button variant={matched ? 'secondary' : 'primary'} onClick={() => nav(`/danse/caler/${(matched ?? videos[0]!).id}`)}><Music size={18} aria-hidden="true" />{matched ? 'Changer le calage' : 'Caler sur la vidéo'}</Button>}
-                      {(!matched || n > 0) && <Button onClick={() => nav(`/danse/musique/${t.id}`)}><Scissors size={18} aria-hidden="true" />{n ? 'Changer les coupes' : 'Découper'}</Button>}
+                      <Button onClick={() => nav(`/danse/musique/${t.id}`)}><Scissors size={18} aria-hidden="true" />Couper la chanson</Button>
                     </div>
                   </div>
                 </div>

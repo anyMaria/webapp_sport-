@@ -37,7 +37,7 @@ const clock = (t: number) => {
 }
 
 /** Découpage à la main d'une vidéo de danse ou d'une musique, avec la même frise que les exercices. Tout s'enregistre au fur et à mesure. */
-export function CutEditor({ item, back, save: store }: { item: Cuttable; back: string; save: (segs: Segment[]) => Promise<void> }) {
+export function CutEditor({ item, back, backLabel = 'Retour à la choré', save: store }: { item: Cuttable; back: string; backLabel?: string; save: (segs: Segment[]) => Promise<void> }) {
   const nav = useNavigate()
   const music = item.kind === 'music'
   const { url, error } = useOpfsUrl(item.opfsPath)
@@ -158,7 +158,7 @@ export function CutEditor({ item, back, save: store }: { item: Cuttable; back: s
     nav(back)
   }
 
-  if (error) return <MissingFile path={item.opfsPath} title={music ? 'Musique introuvable' : 'Vidéo introuvable'} back={back} backLabel="Retour à la choré">Le fichier n'est plus sur cet appareil.</MissingFile>
+  if (error) return <MissingFile path={item.opfsPath} title={music ? 'Musique introuvable' : 'Vidéo introuvable'} back={back} backLabel={backLabel}>Le fichier n'est plus sur cet appareil.</MissingFile>
 
   const media = {
     src: url ?? undefined,
@@ -176,9 +176,9 @@ export function CutEditor({ item, back, save: store }: { item: Cuttable; back: s
     <main className={[c.page, d.splitPage].join(' ')}>
       <header className={c.top}>
         <div className={c.topTitle}>
-          <IconButton label="Retour à la choré" onClick={() => nav(back)}><ChevronLeft size={24} aria-hidden="true" /></IconButton>
+          <IconButton label={backLabel} onClick={() => nav(back)}><ChevronLeft size={24} aria-hidden="true" /></IconButton>
           <div style={{ minWidth: 0 }}>
-            <h1 style={{ fontSize: 26 }}>{music ? 'Découper la musique' : 'Découper en parties'}</h1>
+            <h1 style={{ fontSize: 26 }}>{music ? 'Couper la chanson' : 'Découper en parties'}</h1>
             <p className={s.sub}>{plainName(item.title, music ? SONG_NAME : VIDEO_NAME)} · {formatTime(duration)}</p>
           </div>
         </div>

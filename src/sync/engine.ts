@@ -87,7 +87,9 @@ async function syncRecords(quiet: boolean): Promise<void> {
         await api('PUT', 'state', { etag: theirs.etag, state: m.state })
       } catch (e) {
         // Un autre appareil a écrit entre-temps : on relit, on refusionne.
-        if (!(e instanceof ApiError) || e.status !== 412 || tries >= 3) throw e
+        if (!(e instanceof ApiError) || e.status !== 412 || tries >= 5) throw e
+        // Un délai différent sur chaque appareil, pour ne pas se gêner sans fin.
+        await new Promise((done) => setTimeout(done, 200 + Math.random() * 600 * (tries + 1)))
         theirs = await api<Remote>('GET', 'state')
         mine = await scan(db)
         continue

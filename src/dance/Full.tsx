@@ -44,6 +44,7 @@ export function FullBar({ playing, ready, offset, total, rates, rate, onToggle, 
 }) {
   const [awake, setAwake] = useState(true)
   const bar = useRef<HTMLDivElement>(null)
+  const wasPlaying = useRef(playing)
   useEffect(() => {
     let id = 0
     // En pause, elles restent ; toucher l'image les cache, pour voir jusqu'aux pieds.
@@ -52,7 +53,10 @@ export function FullBar({ playing, ready, offset, total, rates, rate, onToggle, 
       if (bar.current?.contains(e.target as Node) || bar.current?.dataset.shown !== 'true') wake()
       else { window.clearTimeout(id); setAwake(false) }
     }
-    wake()
+    // « Lecture » : l'image se dégage tout de suite.
+    if (playing && !wasPlaying.current) id = window.setTimeout(() => setAwake(false), 250)
+    else wake()
+    wasPlaying.current = playing
     window.addEventListener('pointerdown', onTap)
     // À l'ordinateur, bouger la souris suffit.
     const onMove = (e: PointerEvent) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) wake() }

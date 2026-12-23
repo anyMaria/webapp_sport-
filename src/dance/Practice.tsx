@@ -68,17 +68,17 @@ export function Practice() {
 /** Musique seule : répéter une ou plusieurs parties de la chanson, sans image. */
 export function Listen() {
   const { trackId = '' } = useParams()
-  const [wanted, setCuts] = useState<Cuts>('video')
+  const [wanted, setCuts] = useState<Cuts | null>(null)
   const data = useLiveQuery(async () => {
     const [track, clips, settings] = await Promise.all([db.tracks.get(trackId), db.musicClips.where('trackId').equals(trackId).toArray(), loadSettings()])
     if (!track) return { track, songs: [], coverId: undefined, matched: undefined, fromVideo: [], own: [], cut: false, volume: 0 }
     const [videos, parts, songs] = await Promise.all([db.danceVideos.where('choreoId').equals(track.choreoId).sortBy('createdAt'), db.danceParts.where('choreoId').equals(track.choreoId).toArray(), db.tracks.filter((t) => t.choreoId === track.choreoId).sortBy('createdAt')])
-    return { track, songs, coverId: (videos.find((v) => v.trackId === trackId && v.thumbId) ?? videos.find((v) => v.thumbId))?.thumbId, matched: videos.find((v) => v.trackId === trackId && v.musicOffsetSec !== undefined && v.beat), fromVideo: partsOnTrack(track, videos, parts), own: clipsOf(track, clips).map((x) => ({ ...x, videoId: trackId })), cut: clips.length > 0, volume: settings.beepVolume }
+    return { track, songs, coverId: (videos.find((v) => v.trackId === trackId && v.thumbId) ?? videos.find((v) => v.thumbId))?.thumbId, matched: videos.find((v) => v.trackId === trackId && v.musicOffsetSec !== undefined && v.beat), fromVideo: partsOnTrack(track, videos, parts), own: clipsOf(track, clips).map((x) => ({ ...x, videoId: trackId })), cut: clips.length > 1 || clips.some((x) => x.endSec - x.startSec < track.durationSec - 1), volume: settings.beepVolume }
   }, [trackId])
   if (!data) return null
   if (!data.track) return <Screen title="Musique introuvable" back="/danse" backLabel="Retour à mes chorés"><p className={s.empty}>Cette musique n'est plus sur cet appareil.</p></Screen>
-  // Chanson calée sur une vidéo déjà découpée : les mêmes parties servent. Son propre découpage reste disponible.
-  const cuts: Cuts = data.fromVideo.length ? wanted : 'music'
+  // Chanson calée sur une vidéo découpée : les mêmes parties servent, sauf si elle a ses propres coupes.
+  const cuts: Cuts = data.fromVideo.length ? wanted ?? (data.cut ? 'music' : 'video') : 'music'
   return (
     <Player
       key={`${trackId} ${cuts}`} choreoId={data.track.choreoId} videos={NO_VIDEO} tracks={data.songs} coverId={data.coverId} parts={cuts === 'video' ? data.fromVideo : data.own} partId={null} volume={data.volume} only={data.track} matched={data.matched}
@@ -270,6 +270,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
         </>}
         onSong={(id) => nav(`/danse/ecouter/${id}`, { replace: true })} onBack={() => nav(`/danse/${choreoId}`)} onToggle={toggle} onRestart={restart} onSeek={seekTo}
         onPrev={canPrev(st) ? () => send({ type: 'PREV_PART' }) : undefined} onNext={canNext(st) ? () => send({ type: 'NEXT_PART' }) : undefined}
+        onCut={() => nav(`/danse/musique/${track.id}?lecteur=1`)}
         onPick={(ids) => send({ type: 'PICK', ids })} onRate={(r) => send({ type: 'SET_RATE', rate: r })}
       />
     )
@@ -285,7 +286,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
         />
         {noImage && track && <MusicStage track={track} ranges={musicRanges} offset={offset} />}
         {count !== null && <span className={[c.count, count === 1 ? c.countOne : ''].join(' ')} aria-hidden="true">{count}</span>}
-        {status === 'gap' && <div className={c.countdown}><strong>{left}</strong><span>{title}</span></div>}
+        {status === 'gap' && <span className={c.count} role="timer" aria-label={`Reprise dans ${left} s`}>{left}</span>}
         {full && (
           <FullBar playing={busy} ready={ready} offset={offset} total={total} rates={SPEEDS} rate={st.rate} onToggle={toggle} onSeek={seekTo} onRate={(rate) => send({ type: 'SET_RATE', rate })} onExit={() => setFull(false)} exitLabel="Quitter le plein écran">
             <IconButton label="Miroir" aria-pressed={mirrored} onClick={toggleMirror}><TrianglesCenterlineDashedVertical size={22} aria-hidden="true" /></IconButton>

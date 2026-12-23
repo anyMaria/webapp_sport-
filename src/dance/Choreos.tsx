@@ -33,7 +33,7 @@ export function Choreos() {
   const create = async () => { nav(`/danse/${(await createChoreo(title, teacher)).id}`) }
 
   return (
-    <Screen title="Danse" subtitle="Apprends une choré partie par partie, à ta vitesse.">
+    <Screen title="Danse" subtitle="Ouvre une choré pour y ajouter ta vidéo et ta musique.">
       {open ? (
         <Card title="Nouvelle choré">
           <form className={c.list} onSubmit={(e) => { e.preventDefault(); void create() }}>

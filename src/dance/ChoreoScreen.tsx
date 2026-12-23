@@ -76,11 +76,13 @@ export function ChoreoScreen() {
 
   return (
     <Screen title={choreo.title} subtitle={choreo.teacher} back="/danse" backLabel="Retour à mes chorés">
-      {videos.length > 0 && (
-        <div className={s.actions}>
-          <Button variant="primary" onClick={() => nav(practiceUrl())}><Play size={22} aria-hidden="true" />Répéter</Button>
-        </div>
-      )}
+      <div className={s.actions}>
+        {videos.length > 0 && <Button variant="primary" onClick={() => nav(practiceUrl())}><Play size={22} aria-hidden="true" />Répéter</Button>}
+        {tracks[0]
+          ? <Button onClick={() => nav(`/danse/ecouter/${tracks[0]!.id}`)}><Music size={20} aria-hidden="true" />Musique seule</Button>
+          : <Button disabled={!!musicBusy} onClick={() => musicInput.current?.click()}><Music size={20} aria-hidden="true" />Ajouter ma musique</Button>}
+      </div>
+      {musicErrors.map((e) => <p key={e} role="alert" className={[s.msg, s.msgErr].join(' ')}>{e}</p>)}
       <div className={c.cols}>
         <Card title="Vidéos du professeur">
           {videos.length === 0 && <p className={s.empty}>Ajoute la vidéo du professeur. Tu pourras ensuite la couper en petites parties.</p>}
@@ -158,7 +160,6 @@ export function ChoreoScreen() {
             })}
           </div>
           {musicBusy && <p role="status" className={s.msg}>Lecture de {musicBusy}…</p>}
-          {musicErrors.map((e) => <p key={e} role="alert" className={[s.msg, s.msgErr].join(' ')}>{e}</p>)}
           <div className={s.actions}>
             <Button disabled={!!musicBusy} onClick={() => musicInput.current?.click()}><Plus size={20} aria-hidden="true" />Ajouter une musique</Button>
             {/* Pas de filtre de type : l'iPad grisait ses MP3. */}

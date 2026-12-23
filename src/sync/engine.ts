@@ -56,7 +56,7 @@ async function api<T>(method: string, action: string, body?: unknown, withCode =
   }
   const json = (await r.json().catch(() => null)) as (T & { error?: string }) | null
   if (r.ok && json) return json
-  if (r.status === 401) throw new ApiError(401, 'Le code ne marche pas. Vérifie-le dans les Réglages.')
+  if (r.status === 401) throw new ApiError(401, "Le code ne marche pas. Vérifie-le dans les Réglages : c'est celui que tu as mis dans Vercel, à la ligne SYNC_CODE.")
   throw new ApiError(r.status, json?.error ?? 'La synchronisation ne répond pas.')
 }
 
@@ -277,10 +277,26 @@ export async function freeSpace(f: Pick<FileItem, 'fileId' | 'path'>): Promise<v
 
 export const setKeepAll = async (keepAll: boolean) => { await persist({ keepAll, ...(keepAll ? { freed: [] } : {}) }); void pump() }
 
+/** Recopié à la main : espaces, majuscules et tirets oubliés ne comptent pas, pour un code fabriqué par l'app (24 signes). */
+export function tidyCode(value: string): string {
+  const signs = value.toLowerCase().replace(/[\s-]/g, '')
+  return /^[a-z2-9]{24}$/.test(signs) ? signs.match(/.{6}/g)!.join('-') : value.trim()
+}
+/** Le code de cet appareil, à recopier sur un autre. */
+export const showCode = () => code
+
 /** Vérifie le code, puis lance la première synchronisation : elle ajoute, elle n'écrase pas. */
 export async function activate(value: string): Promise<void> {
-  const next = value.trim()
-  await api('GET', 'state', undefined, next)
+  // D'abord tel quel : on a pu choisir un code à soi.
+  let next = value.trim()
+  try {
+    await api('GET', 'state', undefined, next)
+  } catch (e) {
+    const tidy = tidyCode(next)
+    if (!(e instanceof ApiError) || e.status !== 401 || tidy === next) throw e
+    await api('GET', 'state', undefined, tidy)
+    next = tidy
+  }
   code = next
   await db.syncConfig.put({ id: 'main', code: next, used: 0, online: {}, keepAll: false, freed: [] })
   set({ ...EMPTY, on: true, error: null })

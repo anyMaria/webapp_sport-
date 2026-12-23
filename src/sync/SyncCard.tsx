@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { RefreshCw, Trash2 } from 'lucide-react'
+import { MonitorSmartphone, RefreshCw, Trash2 } from 'lucide-react'
 import { db } from '../data/db'
 import { formatBytes, removeVideoFile } from '../data/opfs'
 import { deleteSourceRecords } from '../data/sources'
@@ -9,7 +9,7 @@ import { deleteTake } from '../dance/takes'
 import { Button, IconButton } from '../ui/Button'
 import { Card, Row } from '../ui/Card'
 import { Switch } from '../ui/Switch'
-import { activate, checkService, deactivate, setKeepAll, syncNow, useSync } from './engine'
+import { activate, checkService, deactivate, setKeepAll, showCode, syncNow, useSync } from './engine'
 import { FileState } from './FileState'
 import { ALERT_BYTES, FREE_BYTES, STOP_BYTES, spaceLevel, spaceMessage, usedText, WARN_BYTES } from './limits'
 import { fileItems, type FileItem } from './records'
@@ -30,6 +30,29 @@ async function removeEverywhere(f: FileItem): Promise<void> {
   else if (f.kind === 'take') await deleteTake(f.recordId)
   else { await deleteSourceRecords(db, f.recordId); await removeVideoFile(f.path) }
   void syncNow()
+}
+
+/** Le code de cet appareil, affiché en grand, avec le chemin à suivre sur l'autre. */
+function OtherDevice() {
+  const [shown, setShown] = useState(false)
+  const [copied, setCopied] = useState(false)
+  if (!shown) return <div className={s.actions}><Button onClick={() => setShown(true)}><MonitorSmartphone size={20} aria-hidden="true" />Ajouter un autre appareil</Button></div>
+  return (
+    <div className={c.other} role="group" aria-label="Ajouter un autre appareil">
+      <strong>Sur l'autre appareil</strong>
+      <ol>
+        <li>Ouvre l'app à la même adresse : {location.host}</li>
+        <li>Va dans Réglages, puis Synchronisation.</li>
+        <li>Recopie ce code et touche « Activer ».</li>
+      </ol>
+      <code className={c.code}>{showCode()}</code>
+      <span className={ui.hint}>Ce code donne accès à tes vidéos : garde-le pour toi.</span>
+      <div className={s.actions}>
+        <Button onClick={() => void navigator.clipboard.writeText(showCode()).then(() => setCopied(true)).catch(() => undefined)}>{copied ? 'Copié' : 'Copier le code'}</Button>
+        <Button onClick={() => setShown(false)}>Fermer</Button>
+      </div>
+    </div>
+  )
 }
 
 /** Réglages > Synchronisation. */
@@ -76,7 +99,7 @@ export function SyncCard({ onBackup }: { onBackup: () => void }) {
 
         {!sync.on && sync.ready === true && (
           <form className={c.stack} onSubmit={(e) => { e.preventDefault(); void start() }}>
-            <p className={s.empty}>Saisis ton code secret pour retrouver tes vidéos et tes découpages ici. Ce qui est déjà sur cet appareil est ajouté, rien n'est écrasé.</p>
+            <p className={s.empty}>Saisis le même code sur tous tes appareils : celui que tu as mis dans Vercel, à la ligne SYNC_CODE. Un appareil déjà branché peut aussi te le montrer, avec « Ajouter un autre appareil ». Ce qui est déjà sur cet appareil est ajouté, rien n'est écrasé.</p>
             <label className={c.field}>Code secret
               <input value={value} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => setValue(e.target.value)} />
             </label>
@@ -101,6 +124,7 @@ export function SyncCard({ onBackup }: { onBackup: () => void }) {
             <Row label={sync.busy ? 'Synchronisation en cours…' : sync.error ? 'À revoir' : 'Tout est à jour'} hint={sync.error ?? (waiting.length ? `${waiting.length} fichier${waiting.length > 1 ? 's' : ''} à envoyer. Garde l'app ouverte pendant l'envoi.` : sync.lastAt ? `Dernière fois : ${new Date(sync.lastAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : undefined)}>
               <Button disabled={sync.busy} onClick={() => void syncNow()}><RefreshCw size={18} aria-hidden="true" />Synchroniser</Button>
             </Row>
+            <OtherDevice />
             <Row label="Garder aussi toutes les vidéos ici" hint="Sinon, elles arrivent quand tu ouvres une choré ou touches « Télécharger ».">
               <Switch label="Garder aussi toutes les vidéos ici" on={sync.keepAll} onChange={(on) => void setKeepAll(on)} />
             </Row>

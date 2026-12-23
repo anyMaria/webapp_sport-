@@ -9,8 +9,8 @@ function readMeta(): Meta | null {
   try { return JSON.parse(localStorage.getItem(META) ?? 'null') as Meta | null } catch { return null }
 }
 
-export function T5Storage() {
-  const { lines, add, clear } = useLog()
+export function T5Storage({ num = 5 }: { num?: number }) {
+  const { lines, add, clear } = useLog('t5')
   const [meta, setMeta] = useState<Meta | null>(readMeta)
   const [busy, setBusy] = useState(false)
   const [url, setUrl] = useState<string | null>(null)
@@ -100,7 +100,7 @@ export function T5Storage() {
   return (
     <TestCard
       id="t5"
-      num={5}
+      num={num}
       title="Stockage des vidéos"
       how="Importe une vidéo d'environ 150 Mo. Ferme complètement l'app (balaye-la dans le sélecteur d'apps), rouvre-la, reviens ici et touche « Relire ». Refais-le le lendemain."
       passIf="Le fichier se relit après fermeture complète de l'app, le lendemain aussi."

@@ -2,7 +2,7 @@
 
 2026-12-23. Complète `docs/PLAN.md`, qui reste valable pour le reste de l'app. Pour la section Danse et la synchronisation, c'est ce fichier qui fait foi.
 
-**Statut : proposé, en attente de l'accord de l'utilisatrice.** Ne commence aucune phase sans cet accord. Les règles de travail de `CLAUDE.md` s'appliquent (une phase à la fois, vérifications sur iPad, `npm run check` avant chaque commit).
+**Statut : accepté le 2026-12-23, stockage Cloudflare R2.** D0 en cours. Chaque phase suivante attend l'accord de l'utilisatrice. Les règles de travail de `CLAUDE.md` s'appliquent (une phase à la fois, vérifications sur iPad, `npm run check` avant chaque commit).
 
 ## 1. Objectif
 
@@ -178,6 +178,17 @@ Sécurité :
 - États d'une vidéo, toujours écrits en toutes lettres : « Sur cet appareil », « En ligne », « Sur les deux ». « Libérer de la place » retire la copie locale, seulement après un `confirm` réussi.
 - Supprimer une vidéo prévient : « Elle sera supprimée sur tous tes appareils. »
 
+### Alerte de place (demande de l'utilisatrice, 2026-12-23)
+
+- La fonction renvoie la place réellement occupée : somme des tailles de tous les objets du compartiment, recalculée à chaque demande d'envoi et à l'ouverture de Réglages.
+- Réglages > Synchronisation : jauge toujours visible, « 3,2 Go sur 10 Go gratuits ».
+- À 7 Go : message sur l'accueil et avant chaque envoi, « Il reste 3 Go gratuits en ligne », avec un lien vers la liste des vidéos en ligne, de la plus lourde à la plus légère.
+- À 8,5 Go : même message, en couleur d'alerte, à chaque ouverture.
+- À 9 Go : plus aucun envoi de fichier. Le message explique pourquoi et quoi supprimer. Les découpages et les marques continuent de se synchroniser.
+- Un envoi qui ferait dépasser 9 Go est refusé avant de commencer.
+- Tests automatiques sur chaque seuil. Seuils dans `src/sync/limits.ts`.
+- Pendant la phase D2, la guider pas à pas pour créer l'espace Cloudflare, et vérifier dans la documentation si Cloudflare propose aussi une alerte par e-mail.
+
 ### Première activation
 
 Si l'appareil et l'espace en ligne ont tous deux des données, on fusionne, on n'écrase jamais. Une sauvegarde JSON automatique est proposée juste avant. Les réglages en ligne l'emportent sur ceux d'un appareil neuf.
@@ -197,17 +208,17 @@ Si l'appareil et l'espace en ligne ont tous deux des données, on fusionne, on n
 
 ## 8. Phases
 
-### D0. Tests sur iPad (page `/lab`)
+### D0. Tests sur iPad (page `/lab/danse`)
 
 | # | Test | Réussi si | Sinon |
 |---|---|---|---|
-| 8 | Vidéo avec son à 0,5x et 0,75x | Hauteur du son normale, qualité acceptable | Couper le son sous 0,75x, ou étirement en Web Audio |
-| 9 | Extrait de musique en boucle à 0,5x, 0,75x et 1x | Reprise sans trou gênant | Pause courte par défaut entre les boucles |
-| 10 | Musique et vidéo muette ensemble, 2 minutes, 10 boucles | Écart affiché sous 80 ms | Revoir le seuil, ou recaler à chaque boucle seulement |
-| 11 | Caméra avant sans micro pendant que la musique joue, 1 minute | Volume inchangé, fichier relisible | Filmer sans musique, avec un décompte |
-| 12 | Avancer et reculer dans la prise, puis deux vidéos côte à côte | Déplacement précis, lecture fluide | Une vidéo à la fois, avec bascule |
+| 1 | Vidéo avec son à 0,5x et 0,75x | Hauteur du son normale, qualité acceptable | Couper le son sous 0,75x, ou étirement en Web Audio |
+| 2 | Extrait de musique en boucle à 0,5x, 0,75x et 1x | Reprise sans trou gênant | Pause courte par défaut entre les boucles |
+| 3 | Musique et vidéo muette ensemble, 2 minutes, 10 boucles | Écart affiché sous 80 ms | Revoir le seuil, ou recaler à chaque boucle seulement |
+| 4 | Caméra avant sans micro pendant que la musique joue, 30 s | Volume inchangé, fichier relisible | Filmer sans musique, avec un décompte |
+| 5 | Avancer et reculer dans la prise, puis deux vidéos côte à côte | Déplacement précis, lecture fluide | Une vidéo à la fois, avec bascule |
 
-Reprendre aussi le test 5 de la phase 0 (stockage), noté « Non passé » dans `docs/phase0.md`. Résultats dans `docs/phase-d0.md`. Terminée quand les cinq verdicts sont notés.
+Le test 6 reprend le test 5 de la phase 0 (stockage), noté « Non passé » dans `docs/phase0.md`. Résultats dans `docs/phase-d0.md`. Terminée quand les six verdicts sont notés.
 
 ### D1. Répéter avec une vidéo
 

@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import { Lab } from './lab/Lab'
+import { DanceLab } from './lab/dance/DanceLab'
 import { Home } from './screens/Home'
 import { Settings } from './screens/Settings'
 import { Rhythm } from './screens/Rhythm'
@@ -29,6 +30,7 @@ export function App() {
       <Route path="/demo" element={<Demo />} />
       <Route path="/seance/:workoutId" element={<SessionScreen />} />
       <Route path="/lab" element={<Lab />} />
+      <Route path="/lab/danse" element={<DanceLab />} />
       <Route path="*" element={<Home />} />
     </Routes>
   )

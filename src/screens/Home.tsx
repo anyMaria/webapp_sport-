@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ChevronRight, Dumbbell, Flame, Play, Music, Plus, Film, Scissors, Sticker } from 'lucide-react'
+import { Check, ChevronRight, Dumbbell, Flame, Play, Music, Plus, Scissors, Settings, Sticker } from 'lucide-react'
 import { db } from '../data/db'
 import { Thumb } from '../library/Thumb'
 import { formatDuration, workoutDurationSec } from '../library/workouts'
@@ -12,6 +12,7 @@ import { weekDays, weekStatusLine } from '../motivation/streak'
 import { dayKey } from '../motivation/weeks'
 import { streakMessage, useMotivation } from '../motivation/useMotivation'
 import { originText, type Exercise, type VideoSource, type Workout } from '../data/types'
+import { lastChoreo } from '../dance/data'
 import { DANCE_WORKOUT_ID } from '../dance/log'
 import { SyncNotice } from '../sync/SyncNotice'
 import { APP_NAME } from '../lib/constants'
@@ -32,6 +33,12 @@ export function Home() {
   const countedTotal = (useLiveQuery(() => db.sessionLogs.toArray(), []) ?? []).filter((l) => l.counted).length
   const untilPouch = sessionsUntilNextPouch(countedTotal)
   const unrevealed = (useLiveQuery(() => db.stickerUnlocks.toArray(), []) ?? []).filter((u) => !u.revealed).length
+
+  // Danser : la dernière choré travaillée, prête à reprendre.
+  const dance = useLiveQuery(async () => {
+    const choreo = lastChoreo(await db.choreos.toArray())
+    return choreo && { choreo, hasVideo: (await db.danceVideos.where('choreoId').equals(choreo.id).count()) > 0 }
+  }, [])
 
   const { counts, thumbs } = useVideoStats()
 
@@ -95,13 +102,39 @@ export function Home() {
         <div className={h.pills}>
           {unrevealed > 0 && <Link to="/collection" className={[h.pill, h.pillGlow].join(' ')}>Une pochette t'attend</Link>}
           <Link to="/collection" className={h.pill}><Sticker size={20} color="var(--transition)" aria-hidden="true" /><span>Collection</span></Link>
-          <Link to="/danse" className={h.pill}><Music size={20} color="var(--effort)" aria-hidden="true" /><span>Danse</span></Link>
-          <Link to="/videos" className={h.pillStrong}><Film size={20} aria-hidden="true" />Mes vidéos</Link>
-          <Link to="/import" className={h.pillMain}><Plus size={22} aria-hidden="true" />Importer une vidéo</Link>
+          <Link to="/reglages" className={h.gear} aria-label="Réglages"><Settings size={22} aria-hidden="true" /></Link>
         </div>
       </header>
 
       <SyncNotice />
+      <div className={h.doors}>
+        <section className={h.door} aria-labelledby="porte-sport">
+          <span className={h.doorIcon}><Dumbbell size={28} aria-hidden="true" /></span>
+          <div className={h.doorText}>
+            <h2 id="porte-sport">M'entraîner</h2>
+            <span className={h.hint}>{sources.length ? `${sources.length} vidéo${sources.length > 1 ? 's' : ''} d'exercices` : "Transforme une vidéo d'exercices en séance"}</span>
+          </div>
+          <div className={h.doorGo}>
+            <Link to="/import" className={h.doorMain}><Plus size={22} aria-hidden="true" />Importer une vidéo</Link>
+            {sources.length > 0 && <Link to="/videos" className={h.doorMore}>Mes vidéos</Link>}
+          </div>
+        </section>
+        <section className={[h.door, h.doorDance].join(' ')} aria-labelledby="porte-danse">
+          <span className={h.doorIcon}><Music size={28} aria-hidden="true" /></span>
+          <div className={h.doorText}>
+            <h2 id="porte-danse">Danser</h2>
+            <span className={h.hint}>{dance ? dance.choreo.title : 'Apprends une choré, partie par partie'}</span>
+          </div>
+          <div className={h.doorGo}>
+            {!dance
+              ? <Link to="/danse" className={h.doorMain}><Plus size={22} aria-hidden="true" />Ajouter une danse</Link>
+              : dance.hasVideo
+                ? <Link to={`/danse/repeter/${dance.choreo.id}`} className={h.doorMain}><Play size={20} fill="currentColor" aria-hidden="true" />Répéter</Link>
+                : <Link to={`/danse/${dance.choreo.id}`} className={h.doorMain}>Continuer</Link>}
+            {dance && <Link to="/danse" className={h.doorMore}>Mes chorés</Link>}
+          </div>
+        </section>
+      </div>
       {workouts.length === 0 ? (
         <section className={h.empty} aria-label="Premiers pas">
           <div>

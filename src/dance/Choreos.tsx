@@ -9,7 +9,7 @@ import { Thumb } from '../library/Thumb'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { SyncNotice } from '../sync/SyncNotice'
-import { createChoreo } from './data'
+import { byRecent, createChoreo } from './data'
 import { songName } from './names'
 import { WorkoutCard } from './Workout'
 import s from '../app/app.module.css'
@@ -25,7 +25,7 @@ export function Choreos() {
   const cards = useLiveQuery(async () => {
     const [choreos, videos, parts, marks] = await Promise.all([db.choreos.toArray(), db.danceVideos.toArray(), db.danceParts.toArray(), db.marks.filter((m) => m.state === 'open').toArray()])
     return choreos
-      .sort((a, b) => (b.lastPracticedAt ?? b.createdAt).localeCompare(a.lastPracticedAt ?? a.createdAt))
+      .sort(byRecent)
       .map((choreo) => {
         const mine = parts.filter((p) => p.choreoId === choreo.id)
         return { choreo, thumbId: videos.find((v) => v.choreoId === choreo.id && v.thumbId)?.thumbId, total: mine.length, known: mine.filter((p) => p.level === 'known').length, todo: marks.filter((m) => m.choreoId === choreo.id).length }

@@ -15,6 +15,10 @@ export async function createChoreo(title: string, teacher?: string, d: AppDB = a
   return choreo
 }
 
+/** De la dernière travaillée à la plus ancienne ; une choré jamais répétée compte depuis sa création. */
+export const byRecent = (a: Choreo, b: Choreo) => (b.lastPracticedAt ?? b.createdAt).localeCompare(a.lastPracticedAt ?? a.createdAt)
+export const lastChoreo = (all: Choreo[]): Choreo | undefined => [...all].sort(byRecent)[0]
+
 export async function importDanceVideo(choreoId: string, file: File, onProgress?: (ratio: number) => void): Promise<DanceVideo> {
   const stored = await storeVideoFile(file, onProgress)
   const video: DanceVideo = { ...stored, choreoId, title: titleOf(file), mime: file.type, mirrored: false, createdAt: new Date().toISOString() }

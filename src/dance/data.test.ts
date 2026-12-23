@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppDB } from '../data/db'
 import { exportBackup, parseBackup, restoreBackup } from '../data/backup'
 import { renumber, splitAt, wholeVideo } from '../import/segments'
-import { clipsOf, createChoreo, deleteChoreo, deleteTrack, markPassed, partsOnTrack, renamePart, saveCuts, saveTrackCuts, sortParts } from './data'
+import { clipsOf, createChoreo, deleteChoreo, deleteTrack, lastChoreo, markPassed, partsOnTrack, renamePart, saveCuts, saveTrackCuts, sortParts } from './data'
 import type { DanceVideo, Track } from './types'
 
 const removed: string[] = []
@@ -39,6 +39,14 @@ describe('données Danse', () => {
     expect((await d.danceParts.get(first.id))!.name).toBe('Intro')
     await saveCuts(saved, saved.draftSegs!, d)
     expect((await d.danceParts.get(first.id))!.name).toBe('Intro')
+  })
+
+  it('reprend la dernière choré travaillée, ou la plus récente', () => {
+    const old = { id: 'a', title: 'A', createdAt: '2026-12-01', lastPracticedAt: '2026-12-20' }
+    const recent = { id: 'b', title: 'B', createdAt: '2026-12-10' }
+    expect(lastChoreo([recent, old])?.id).toBe('a')
+    expect(lastChoreo([recent, { ...old, lastPracticedAt: undefined }])?.id).toBe('b')
+    expect(lastChoreo([])).toBeUndefined()
   })
 
   it('ouvre une base de la version 2 sans rien perdre', async () => {

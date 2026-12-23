@@ -47,8 +47,15 @@ export function makeThumb(file: Blob, atSec: number): Promise<Blob> {
   }).finally(() => URL.revokeObjectURL(url))
 }
 
-/** Importe un fichier vidéo : copie dans OPFS (avec progression) puis crée la source. En cas d'échec, rien ne reste. */
-export async function importVideoFile(file: File, originLabel: VideoSource['originLabel'], onProgress?: (ratio: number) => void, originNote?: string): Promise<VideoSource> {
+export interface StoredVideo extends VideoMeta {
+  id: string
+  opfsPath: string
+  sizeBytes: number
+  thumbId?: string
+}
+
+/** Copie une vidéo dans OPFS (avec progression) et fait sa vignette. En cas d'échec, rien ne reste. */
+export async function storeVideoFile(file: File, onProgress?: (ratio: number) => void): Promise<StoredVideo> {
   await assertSpaceFor(file.size)
   const meta = await probeVideo(file)
   const id = newId()
@@ -69,9 +76,17 @@ export async function importVideoFile(file: File, originLabel: VideoSource['orig
   } catch {
     thumbId = undefined
   }
+  return { id, opfsPath, sizeBytes: file.size, thumbId, ...meta }
+}
+
+export const titleOf = (file: File) => file.name.replace(/\.[^.]+$/, '')
+
+/** Importe un fichier vidéo d'exercices : le range, puis crée la source. */
+export async function importVideoFile(file: File, originLabel: VideoSource['originLabel'], onProgress?: (ratio: number) => void, originNote?: string): Promise<VideoSource> {
+  const { id, opfsPath, sizeBytes, thumbId, durationSec } = await storeVideoFile(file, onProgress)
   const source: VideoSource = {
-    id, kind: 'file', title: file.name.replace(/\.[^.]+$/, ''), durationSec: meta.durationSec,
-    originLabel, originNote: originNote?.trim() || undefined, opfsPath, sizeBytes: file.size, thumbId, createdAt: new Date().toISOString(),
+    id, kind: 'file', title: titleOf(file), durationSec,
+    originLabel, originNote: originNote?.trim() || undefined, opfsPath, sizeBytes, thumbId, createdAt: new Date().toISOString(),
   }
   await db.sources.put(source)
   return source

@@ -6,12 +6,12 @@ import { Steps, type StepNo } from './Steps'
 import s from './app.module.css'
 
 /** Cadre commun des écrans secondaires : bouton retour, titre, sous-titre, et les trois étapes quand l'écran en fait partie. */
-export function Screen({ title, subtitle, step, children }: { title: string; subtitle?: string; step?: StepNo; children: ReactNode }) {
+export function Screen({ title, subtitle, step, back = '/', backLabel = "Retour à l'accueil", children }: { title: string; subtitle?: string; step?: StepNo; back?: string; backLabel?: string; children: ReactNode }) {
   const nav = useNavigate()
   return (
     <main className={s.screen}>
       <header className={s.head}>
-        <IconButton label="Retour à l'accueil" onClick={() => nav('/')}>
+        <IconButton label={backLabel} onClick={() => nav(back)}>
           <ChevronLeft size={24} aria-hidden="true" />
         </IconButton>
         <div>

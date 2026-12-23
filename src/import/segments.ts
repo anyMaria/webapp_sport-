@@ -17,6 +17,8 @@ export const STEP_SEC = 0.5
 export const CUE_MAX = 80
 
 const round = (n: number) => Math.round(n * 100) / 100
+/** Début des noms par défaut : « Exercice 1 ». La section Danse passe « Partie ». */
+export const DEFAULT_PREFIX = 'Exercice'
 let counter = 0
 export const segId = () => `seg-${Date.now().toString(36)}-${counter++}`
 
@@ -25,13 +27,13 @@ export function wholeVideo(durationSec: number, name = 'Exercice 1'): Segment[] 
 }
 
 /** Coupe un segment en deux à la position t. Refuse si une des moitiés serait trop courte. */
-export function splitAt(segs: Segment[], id: string, t: number): Segment[] {
+export function splitAt(segs: Segment[], id: string, t: number, prefix = DEFAULT_PREFIX): Segment[] {
   const i = segs.findIndex((s) => s.id === id)
   const s = segs[i]
   if (!s) return segs
   if (t - s.startSec < MIN_SEGMENT_SEC || s.endSec - t < MIN_SEGMENT_SEC) return segs
   const a: Segment = { ...s, endSec: round(t), verify: false }
-  const b: Segment = { ...s, id: segId(), startSec: round(t), name: isDefaultName(s.name) ? s.name : `${s.name} (suite)`, cue: '', tags: [...s.tags] }
+  const b: Segment = { ...s, id: segId(), startSec: round(t), name: isDefaultName(s.name, prefix) ? s.name : `${s.name} (suite)`, cue: '', tags: [...s.tags] }
   return [...segs.slice(0, i), a, b, ...segs.slice(i + 1)]
 }
 
@@ -129,22 +131,25 @@ export function formatTime(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-export const isDefaultName = (name: string) => /^Exercice \d+$/.test(name.trim())
+export const isDefaultName = (name: string, prefix = DEFAULT_PREFIX) => {
+  const n = name.trim()
+  return n.startsWith(`${prefix} `) && /^\d+$/.test(n.slice(prefix.length + 1))
+}
 
 /**
  * Après une coupe ou une fusion, les noms laissés par défaut (« Exercice N ») suivent l'ordre ; les noms saisis ne bougent pas.
  * Les « Pause » ne comptent pas : Exercice 1, Pause, Exercice 2.
  */
-export function renumber(segs: Segment[]): Segment[] {
+export function renumber(segs: Segment[], prefix = DEFAULT_PREFIX): Segment[] {
   let n = 0
   return segs.map((s) => {
     if (s.name.trim() === 'Pause') return s
-    const name = defaultName(n++)
-    return isDefaultName(s.name) && s.name !== name ? { ...s, name } : s
+    const name = defaultName(n++, prefix)
+    return isDefaultName(s.name, prefix) && s.name !== name ? { ...s, name } : s
   })
 }
 
 /** Noms par défaut « Exercice N » pour les segments gardés, dans l'ordre, sans toucher aux noms saisis. */
-export function defaultName(index: number) {
-  return `Exercice ${index + 1}`
+export function defaultName(index: number, prefix = DEFAULT_PREFIX) {
+  return `${prefix} ${index + 1}`
 }

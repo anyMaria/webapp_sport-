@@ -51,11 +51,17 @@ export interface DancePart {
 
 export interface Track {
   id: string
+  /** Une musique appartient à une choré, comme ses vidéos. */
+  choreoId: string
   title: string
   durationSec: number
   opfsPath: string
   sizeBytes: number
   mime: string
+  /** Forme d'onde, de 0 à 1, calculée une fois à l'import. */
+  peaks: number[]
+  /** Découpage complet, passages retirés compris. Les extraits en sont tirés. */
+  draftSegs?: Segment[]
   createdAt: string
 }
 

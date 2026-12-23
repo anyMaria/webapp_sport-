@@ -1,8 +1,10 @@
 import { db as appDb, type AppDB } from '../data/db'
 import { newId, storeVideoFile, titleOf } from '../data/importFile'
-import { removeVideoFile } from '../data/opfs'
+import { removeVideoFile, writeVideoFile } from '../data/opfs'
+import { assertSpaceFor, friendlyWriteError } from '../data/space'
 import { keptSegments, type Segment } from '../import/segments'
-import type { Choreo, DancePart, DanceVideo, Level } from './types'
+import { decodeTrack } from './decode'
+import type { Choreo, DancePart, DanceVideo, Level, MusicClip, Track } from './types'
 
 export const LEVEL_LABEL: Record<Level, string> = { new: 'À apprendre', learning: 'En cours', known: 'Acquise' }
 export const LEVELS: Level[] = ['new', 'learning', 'known']
@@ -61,9 +63,55 @@ export async function deleteDanceVideo(id: string, d: AppDB = appDb): Promise<vo
   await Promise.all(files.map(removeVideoFile))
 }
 
-/** Supprime une choré et tout ce qui lui appartient. Les musiques importées restent : une autre choré peut s'en servir. */
+/** Range une musique (fichier audio, ou vidéo dont on prend le son) dans la choré. Refuse ce que l'appareil ne sait pas lire. */
+export async function importTrack(choreoId: string, file: File): Promise<Track> {
+  await assertSpaceFor(file.size, 'cette musique')
+  const { durationSec, peaks } = await decodeTrack(file)
+  const id = newId()
+  const ext = /\.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase() ?? 'audio'
+  const track: Track = { id, choreoId, title: titleOf(file), durationSec, opfsPath: `${id}.${ext}`, sizeBytes: file.size, mime: file.type, peaks, createdAt: new Date().toISOString() }
+  try {
+    await writeVideoFile(file, track.opfsPath)
+  } catch (e) {
+    await removeVideoFile(track.opfsPath)
+    throw new Error(friendlyWriteError(e), { cause: e })
+  }
+  await appDb.tracks.put(track)
+  return track
+}
+
+/** Enregistre le découpage d'une musique : les segments gardés deviennent les extraits. */
+export async function saveTrackCuts(track: Track, segs: Segment[], d: AppDB = appDb): Promise<void> {
+  await d.transaction('rw', d.tracks, d.musicClips, async () => {
+    if (!(await d.tracks.get(track.id))) return
+    await d.tracks.update(track.id, { draftSegs: segs })
+    await d.musicClips.where('trackId').equals(track.id).delete()
+    await d.musicClips.bulkPut(keptSegments(segs).map((s, i): MusicClip => ({ id: s.id, choreoId: track.choreoId, trackId: track.id, name: s.name.trim() || `Partie ${i + 1}`, startSec: s.startSec, endSec: s.endSec })))
+  })
+}
+
+/** Extraits d'une musique dans l'ordre ; la chanson entière si elle n'est pas découpée. */
+export function clipsOf(track: Track, clips: MusicClip[]): MusicClip[] {
+  const mine = clips.filter((x) => x.trackId === track.id).sort((a, b) => a.startSec - b.startSec)
+  return mine.length ? mine : [{ id: track.id, choreoId: track.choreoId, trackId: track.id, name: 'Chanson entière', startSec: 0, endSec: track.durationSec }]
+}
+
+/** Supprime une musique et ses extraits ; les vidéos calées dessus retrouvent leur propre son. */
+export async function deleteTrack(id: string, d: AppDB = appDb): Promise<void> {
+  const track = await d.tracks.get(id)
+  if (!track) return
+  await d.transaction('rw', d.tracks, d.musicClips, d.danceVideos, async () => {
+    await d.musicClips.where('trackId').equals(id).delete()
+    await d.danceVideos.where('choreoId').equals(track.choreoId).filter((v) => v.trackId === id).modify((v) => { delete v.trackId; delete v.musicOffsetSec })
+    await d.tracks.delete(id)
+  })
+  await removeVideoFile(track.opfsPath)
+}
+
+/** Supprime une choré et tout ce qui lui appartient. */
 export async function deleteChoreo(id: string, d: AppDB = appDb): Promise<void> {
   for (const v of await d.danceVideos.where('choreoId').equals(id).toArray()) await deleteDanceVideo(v.id, d)
+  for (const t of await d.tracks.filter((x) => x.choreoId === id).toArray()) await deleteTrack(t.id, d)
   await d.transaction('rw', d.choreos, d.musicClips, d.practiceLogs, async () => {
     await d.musicClips.where('choreoId').equals(id).delete()
     await d.practiceLogs.where('choreoId').equals(id).delete()

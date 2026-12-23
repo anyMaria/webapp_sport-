@@ -15,7 +15,9 @@ import { Composer } from './library/Composer'
 import { Choreos } from './dance/Choreos'
 import { ChoreoScreen } from './dance/ChoreoScreen'
 import { DanceSplit } from './dance/DanceSplit'
-import { Practice } from './dance/Practice'
+import { MusicSplit } from './dance/MusicSplit'
+import { MusicMatch } from './dance/MusicMatch'
+import { Listen, Practice } from './dance/Practice'
 import { SessionScreen } from './player/SessionScreen'
 
 export function App() {
@@ -36,6 +38,9 @@ export function App() {
       <Route path="/danse" element={<Choreos />} />
       <Route path="/danse/:choreoId" element={<ChoreoScreen />} />
       <Route path="/danse/decoupage/:videoId" element={<DanceSplit />} />
+      <Route path="/danse/musique/:trackId" element={<MusicSplit />} />
+      <Route path="/danse/ecouter/:trackId" element={<Listen />} />
+      <Route path="/danse/caler/:videoId" element={<MusicMatch />} />
       <Route path="/danse/repeter/:choreoId" element={<Practice />} />
       <Route path="/lab" element={<Lab />} />
       <Route path="/lab/danse" element={<DanceLab />} />

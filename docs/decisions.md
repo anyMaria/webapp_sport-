@@ -139,3 +139,7 @@ Décisions prises par Claude Code quand le plan ne tranchait pas. Option la plus
 | D1 | Une vidéo sans découpage se répète en entier. Le découpage s'enregistre au fur et à mesure ; une partie gardée conserve son niveau. | Rien à penser à enregistrer. |
 | D1 | Niveau d'une partie : À apprendre, En cours, Acquise, changé d'une touche. La meilleure vitesse et les suggestions restent en D5. | Le plan montre les niveaux dès D1. |
 | D1 | Restaurer une sauvegarde d'avant la section Danse laisse les chorés de l'appareil en place. | Cette sauvegarde n'en dit rien : mieux vaut ne rien effacer. |
+| D3 | La musique passe avant la synchronisation, et « Musique seule » devient un écran à part entière : on touche les parties à jouer, elles bouclent sans image. | Demande de l'utilisatrice, 23/12/2026 : « quand on est assez à l'aise, on n'a plus besoin de regarder ». |
+| D3 | Une musique appartient à une seule choré et disparaît avec elle. Pour deux chorés, on l'importe deux fois. Remplace la règle « gardée si une autre choré s'en sert » du plan. | Plus simple à comprendre et à supprimer. |
+| D3 | Le son ralenti est fabriqué deux secondes à l'avance (`musicPlayer.ts`) au lieu d'un extrait préparé d'un bloc. | Une chanson entière au ralenti prendrait trop de mémoire ; la vitesse change tout de suite. |
+| D3 | Pas de choix d'un extrait de musique partie par partie (`clipId`) : le calage de la vidéo suffit. À ajouter si une vidéo du professeur n'est pas au tempo de la chanson. | Option la plus simple. |

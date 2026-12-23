@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import type { Range } from './practice'
+import { correction, loopError } from './follow'
+import { fromOffset, toOffset, totalSec, type Range } from './practice'
 import c from './dance.module.css'
 
 type Media = HTMLVideoElement & { webkitPreservesPitch?: boolean }
@@ -9,7 +10,7 @@ const seek = (v: HTMLVideoElement, t: number) => { if (v.readyState >= 1) v.curr
  * Lit une suite de passages, puis prévient. Un seul élément vidéo, gardé d'une partie à l'autre : Safari l'autorise à jouer
  * avec le son après la première touche, un élément neuf ne le serait pas.
  */
-export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, rate, muted, mirrored, onLoopEnd, onStopped }: {
+export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, rate, muted, mirrored, follow, onLoopEnd, onStopped }: {
   videoRef: RefObject<HTMLVideoElement | null>
   /** Passage en cours dans `ranges`, partagé avec la barre de position. */
   cursorRef: RefObject<number>
@@ -21,12 +22,14 @@ export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, 
   rate: number
   muted: boolean
   mirrored: boolean
+  /** Avec sa musique : où elle en est dans l'extrait (null : pas encore partie). La vidéo la suit et ne boucle plus d'elle-même. */
+  follow?: () => { offset: number; rate: number } | null
   onLoopEnd: () => void
   /** La lecture s'est arrêtée sans qu'on le demande : refus de Safari, casque retiré, appel. */
   onStopped: () => void
 }) {
-  const latest = useRef({ ranges, playing, onLoopEnd, onStopped })
-  useEffect(() => { latest.current = { ranges, playing, onLoopEnd, onStopped } })
+  const latest = useRef({ ranges, playing, follow, onLoopEnd, onStopped })
+  useEffect(() => { latest.current = { ranges, playing, follow, onLoopEnd, onStopped } })
 
   useEffect(() => { if (videoRef.current) videoRef.current.muted = muted }, [muted, videoRef])
   useEffect(() => {
@@ -40,14 +43,47 @@ export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, 
   }, [rate, url, videoRef])
 
   useEffect(() => {
+    // Avec sa musique et sans pause, la vidéo rejoint d'elle-même le début de la boucle.
+    if (latest.current.follow && latest.current.playing) return
     cursorRef.current = 0
     const first = latest.current.ranges[0]
     if (videoRef.current && first) seek(videoRef.current, first.startSec)
   }, [run, url, cursorRef, videoRef])
 
+  const following = !!follow
   useEffect(() => {
     const v = videoRef.current
-    if (!v || !url) return
+    if (!v || !url || !following || !playing) return
+    // Temps que met la vidéo à sauter, appris au fur et à mesure pour viser un peu plus loin.
+    let lag = 0.12
+    let jumpAt: number | null = null
+    let stopped = false
+    const start = () => void v.play().catch((e: Error) => { if (!stopped && e.name !== 'AbortError') latest.current.onStopped() })
+    start()
+    const id = window.setInterval(() => {
+      const at = latest.current.follow?.()
+      const list = latest.current.ranges
+      if (!at || !list.length || v.seeking || v.readyState < 1) return
+      if (jumpAt !== null) { lag = 0.5 * lag + 0.5 * Math.min(0.6, (performance.now() - jumpAt) / 1000); jumpAt = null }
+      const total = totalSec(list)
+      const { index, t } = fromOffset(list, at.offset)
+      cursorRef.current = index
+      const r = list[index]!
+      const err = loopError(toOffset(list, v.currentTime), at.offset, total) / at.rate
+      const fix = correction(err, at.rate)
+      const outside = v.currentTime > r.endSec + 0.02 || v.currentTime < r.startSec - 0.25
+      if (fix.kind === 'jump' || outside || v.ended) {
+        jumpAt = performance.now()
+        v.currentTime = Math.min(r.endSec, t + lag * at.rate)
+      } else if (Math.abs(v.playbackRate - fix.rate) > 0.005) v.playbackRate = fix.rate
+      if (v.paused) start()
+    }, 100)
+    return () => { stopped = true; window.clearInterval(id); v.pause(); v.playbackRate = v.defaultPlaybackRate }
+  }, [following, playing, url, cursorRef, videoRef])
+
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v || !url || following) return
     if (!playing) { v.pause(); return }
     let done = false
     let handle = 0
@@ -66,7 +102,7 @@ export function PracticeVideo({ videoRef, cursorRef, url, ranges, run, playing, 
     void v.play().catch((e: Error) => { if (!done && e.name !== 'AbortError') latest.current.onStopped() })
     handle = requestAnimationFrame(check)
     return () => { done = true; cancelAnimationFrame(handle) }
-  }, [playing, run, url, cursorRef, videoRef])
+  }, [playing, run, url, following, cursorRef, videoRef])
 
   return (
     <video

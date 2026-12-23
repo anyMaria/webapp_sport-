@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppDB } from '../data/db'
 import { exportBackup, parseBackup, restoreBackup } from '../data/backup'
 import { renumber, splitAt, wholeVideo } from '../import/segments'
-import { createChoreo, deleteChoreo, saveCuts, sortParts } from './data'
-import type { DanceVideo } from './types'
+import { clipsOf, createChoreo, deleteChoreo, deleteTrack, saveCuts, saveTrackCuts, sortParts } from './data'
+import type { DanceVideo, Track } from './types'
 
 const removed: string[] = []
 vi.mock('../data/opfs', async (orig) => ({ ...(await orig<typeof import('../data/opfs')>()), removeVideoFile: async (p: string) => { removed.push(p) } }))
@@ -74,6 +74,25 @@ describe('données Danse', () => {
     expect((await d.danceVideos.toArray()).map((v) => v.id)).toEqual(['v2'])
     expect([await d.danceParts.count(), await d.thumbs.count()]).toEqual([0, 0])
     expect(removed).toEqual(['v1.mp4'])
+  })
+
+  it('musique : extraits, retrait, et suppression avec la choré', async () => {
+    const d = fresh()
+    const { c, v } = await filled(d)
+    const track: Track = { id: 'm1', choreoId: c.id, title: 'Chanson', durationSec: 60, opfsPath: 'm1.mp3', sizeBytes: 1, mime: 'audio/mpeg', peaks: [1], createdAt: 'x' }
+    await d.tracks.bulkPut([track, { ...track, id: 'm2', opfsPath: 'm2.mp3' }])
+    const clips = async () => clipsOf(track, await d.musicClips.toArray()).map((x) => [x.name, x.startSec, x.endSec])
+    expect(await clips()).toEqual([['Chanson entière', 0, 60]])
+    const segs = splitAt(wholeVideo(60, 'Refrain'), '', 0)
+    await saveTrackCuts(track, splitAt(segs, segs[0]!.id, 20).map((x, i) => ({ ...x, kept: i === 1 })), d)
+    expect(await clips()).toEqual([['Refrain (suite)', 20, 60]])
+    await d.danceVideos.update(v.id, { trackId: 'm1', musicOffsetSec: 3 })
+    await deleteTrack('m1', d)
+    expect((await d.danceVideos.get(v.id))!).not.toHaveProperty('trackId')
+    expect(await d.musicClips.count()).toBe(0)
+    await deleteChoreo(c.id, d)
+    expect(await d.tracks.count()).toBe(0)
+    expect(removed.sort()).toEqual(['m1.mp3', 'm2.mp3', 'v1.mp4'])
   })
 
   it('sauvegarde et restauration comprennent la danse', async () => {

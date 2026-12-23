@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ZoomIn, ZoomOut } from 'lucide-react'
 import { formatTime, type Segment } from './segments'
+import { Waveform } from './Waveform'
 import c from './import.module.css'
 
 interface Props {
@@ -18,6 +19,8 @@ interface Props {
   /** Début du glissement d'une coupe (l'écran met la lecture en pause). */
   onCutGrab: (index: number) => void
   onMoveCut: (index: number, sec: number) => void
+  /** Forme d'onde, de 0 à 1 (musique). */
+  peaks?: number[]
   children?: ReactNode
 }
 
@@ -31,7 +34,7 @@ const sec1 = (t: number) => `${t.toFixed(1).replace('.', ',')} s`
  * Frise de toute la vidéo. En haut, la règle : on y glisse le doigt pour se déplacer dans la vidéo.
  * En dessous, les exercices, séparés par des traits : chaque trait est une coupe qu'on attrape et qu'on glisse.
  */
-export function Timeline({ segs, duration, pos, selId, cutSel, playing, onSeek, onSelectCut, onCutGrab, onMoveCut, children }: Props) {
+export function Timeline({ segs, duration, pos, selId, cutSel, playing, onSeek, onSelectCut, onCutGrab, onMoveCut, peaks, children }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -119,6 +122,7 @@ export function Timeline({ segs, duration, pos, selId, cutSel, playing, onSeek, 
             <span className={c.knob} style={{ left: x(pos) }} aria-hidden="true" />
           </div>
 
+          {peaks && <Waveform peaks={peaks} className={c.wave} />}
           <div className={c.track} onClick={(e) => { if (duration) { onSelectCut(null); onSeek(timeAt(e.clientX)) } }}>
             {segs.map((s) => {
               const w = x(s.endSec - s.startSec)

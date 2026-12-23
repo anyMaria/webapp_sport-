@@ -2,7 +2,7 @@
 
 2026-12-23. Complète `docs/PLAN.md`, qui reste valable pour le reste de l'app. Pour la section Danse et la synchronisation, c'est ce fichier qui fait foi.
 
-**Statut : accepté le 2026-12-23, stockage Cloudflare R2.** D1 construite le 2026-12-23, à vérifier sur iPad. Tests 2, 3, 4 et 6 de D0 à refaire. Chaque phase suivante attend l'accord de l'utilisatrice. Les règles de travail de `CLAUDE.md` s'appliquent (une phase à la fois, vérifications sur iPad, `npm run check` avant chaque commit).
+**Statut : accepté le 2026-12-23, stockage Cloudflare R2.** D1 construite le 2026-12-23, à vérifier sur iPad. D3 (musique) avancée avant D2 à la demande de l'utilisatrice le 2026-12-23, construite le même jour, à vérifier sur iPad. Ensuite : D4 (se filmer), puis D2. Tests 4 et 6 de D0 à refaire avant D4 et D2. Chaque phase suivante attend l'accord de l'utilisatrice. Les règles de travail de `CLAUDE.md` s'appliquent (une phase à la fois, vérifications sur iPad, `npm run check` avant chaque commit).
 
 ## 1. Objectif
 

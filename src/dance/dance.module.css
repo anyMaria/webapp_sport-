@@ -38,11 +38,32 @@
 .group { display: flex; flex-direction: column; gap: 8px; }
 .four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pick:disabled { opacity: 0.45; cursor: default; }
+.wide { padding: 0 18px; }
 .pick { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--touch); padding: 0 8px; border-radius: var(--radius-s); border: 2px solid var(--border); background: transparent; color: var(--text); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; }
 .pickOn { background: var(--effort); border-color: var(--effort); color: var(--on-accent); }
 .box { display: flex; flex-direction: column; gap: 8px; padding: 6px 14px; border-radius: var(--radius-m); background: var(--surface); }
 .boxBody { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
 .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* Musique seule */
+.miniWave { width: 100%; height: 40px; color: var(--effort); }
+.music { position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 24px; background: var(--bg-deep); }
+.music > :first-child { margin-top: auto; }
+.music > :last-child { margin-bottom: auto; }
+.musicTitle { font-family: var(--font-title); font-size: 28px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.musicWave { position: relative; flex: 0 0 clamp(72px, 18vh, 200px); border-radius: var(--radius-s); overflow: hidden; background: var(--bg); }
+.musicSvg { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--border); }
+.musicOn { position: absolute; top: 0; bottom: 0; background: rgb(111 224 204 / 0.4); box-shadow: inset 0 0 0 2px var(--effort); }
+.musicHead { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: var(--text); }
+.musicParts { display: flex; flex-wrap: wrap; gap: 8px; }
+.matchView { position: relative; height: clamp(180px, 34vh, 360px); border-radius: var(--radius-s); overflow: hidden; background: var(--bg-deep); }
+.matchView video { width: 100%; height: 100%; object-fit: contain; }
+.matchWave { width: 100%; height: 100%; color: var(--text-muted); }
+.matchButtons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.matchButtons button { padding: 0 4px; gap: 4px; white-space: nowrap; }
+.matchButtons svg { flex-shrink: 0; }
 
 @media (max-width: 900px) {
   .cols { grid-template-columns: 1fr; }

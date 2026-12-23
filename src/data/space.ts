@@ -5,12 +5,12 @@ export const LOW_SPACE_RATIO = 0.8
 export class NotEnoughSpaceError extends Error {}
 
 /** Refuse un import qui ne tiendrait pas, avec un message clair, avant de copier quoi que ce soit. */
-export async function assertSpaceFor(bytes: number): Promise<void> {
+export async function assertSpaceFor(bytes: number, what = 'cette vidéo'): Promise<void> {
   const { usage, quota } = await readStorageInfo()
   if (!quota) return // estimation indisponible : on tente quand même
   const free = quota - usage
   if (bytes * 1.05 > free) {
-    throw new NotEnoughSpaceError(`Pas assez de place : il reste ${formatBytes(Math.max(0, free))} et cette vidéo en demande ${formatBytes(bytes)}. Supprime une vidéo dans les Réglages, puis réessaie.`)
+    throw new NotEnoughSpaceError(`Pas assez de place : il reste ${formatBytes(Math.max(0, free))} et ${what} en demande ${formatBytes(bytes)}. Supprime une vidéo dans les Réglages, puis réessaie.`)
   }
 }
 

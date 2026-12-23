@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ChevronLeft, TrianglesCenterlineDashedVertical, Pause, Play, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { Check, ChevronLeft, EyeOff, Music, TrianglesCenterlineDashedVertical, Pause, Play, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { Screen } from '../app/Screen'
 import { playBeep, setAudioSession, unlockAudio } from '../audio/beep'
 import { db, loadSettings } from '../data/db'
@@ -11,10 +11,12 @@ import { Button, IconButton } from '../ui/Button'
 import { Stepper } from '../ui/Stepper'
 import { Switch } from '../ui/Switch'
 import { useOpfsUrl } from '../video/useOpfsUrl'
-import { sortParts } from './data'
+import { Waveform } from '../import/Waveform'
+import { clipsOf, sortParts } from './data'
 import { PracticeVideo } from './PracticeVideo'
-import { activeParts, canNext, canPrev, canStep, fromOffset, GAPS, initPractice, loopsToClimb, practice, RATES, rangesOf, toOffset, totalSec, type PracticePart } from './practice'
-import type { Choreo, DanceVideo } from './types'
+import { activeParts, canNext, canPrev, canStep, fromOffset, GAPS, initPractice, loopsToClimb, practice, RATES, rangesOf, toOffset, totalSec, type PracticePart, type Range } from './practice'
+import type { DanceVideo, Track } from './types'
+import { useMusic } from './useMusic'
 import s from '../app/app.module.css'
 import ui from '../ui/ui.module.css'
 import c from './dance.module.css'
@@ -26,26 +28,43 @@ export function Practice() {
   const { choreoId = '' } = useParams()
   const [params] = useSearchParams()
   const data = useLiveQuery(async () => {
-    const [choreo, videos, parts, settings] = await Promise.all([
+    const [choreo, videos, parts, tracks, settings] = await Promise.all([
       db.choreos.get(choreoId),
       db.danceVideos.where('choreoId').equals(choreoId).toArray(),
       db.danceParts.where('choreoId').equals(choreoId).toArray(),
+      db.tracks.filter((t) => t.choreoId === choreoId).toArray(),
       loadSettings(),
     ])
     // Une vidéo pas encore découpée se répète en entier.
     const whole = videos.filter((v) => !parts.some((p) => p.videoId === v.id)).map((v) => ({ id: v.id, choreoId, videoId: v.id, name: 'Vidéo entière', order: 0, startSec: 0, endSec: v.durationSec, level: 'new' as const }))
-    return { choreo, videos, parts: sortParts([...parts, ...whole], videos), volume: settings.beepVolume }
+    return { choreo, videos, tracks, parts: sortParts([...parts, ...whole], videos), volume: settings.beepVolume }
   }, [choreoId])
   if (!data) return null
   if (!data.choreo || !data.parts.length)
     return <Screen title="Rien à répéter" back={data.choreo ? `/danse/${choreoId}` : '/danse'} backLabel="Retour"><p className={s.empty}>Ajoute d'abord une vidéo à cette choré.</p></Screen>
-  return <Player key={choreoId} choreo={data.choreo} videos={data.videos} parts={data.parts} partId={params.get('part')} volume={data.volume} />
+  return <Player key={choreoId} choreoId={choreoId} videos={data.videos} tracks={data.tracks} parts={data.parts} partId={params.get('part')} volume={data.volume} />
 }
 
-function Player({ choreo, videos, parts, partId, volume }: { choreo: Choreo; videos: DanceVideo[]; parts: PracticePart[]; partId: string | null; volume: number }) {
+/** Musique seule : répéter une ou plusieurs parties de la chanson, sans image. */
+export function Listen() {
+  const { trackId = '' } = useParams()
+  const data = useLiveQuery(async () => {
+    const [track, clips, settings] = await Promise.all([db.tracks.get(trackId), db.musicClips.where('trackId').equals(trackId).toArray(), loadSettings()])
+    return { track, parts: track ? clipsOf(track, clips).map((x) => ({ ...x, videoId: trackId })) : [], volume: settings.beepVolume }
+  }, [trackId])
+  if (!data) return null
+  if (!data.track) return <Screen title="Musique introuvable" back="/danse" backLabel="Retour à mes chorés"><p className={s.empty}>Cette musique n'est plus sur cet appareil.</p></Screen>
+  return <Player key={trackId} choreoId={data.track.choreoId} videos={NO_VIDEO} tracks={[data.track]} parts={data.parts} partId={null} volume={data.volume} only={data.track} />
+}
+
+type Sound = 'video' | 'music' | 'off'
+const NO_VIDEO: DanceVideo[] = []
+
+function Player({ choreoId, videos, tracks, parts, partId, volume, only }: { choreoId: string; videos: DanceVideo[]; tracks: Track[]; parts: PracticePart[]; partId: string | null; volume: number; only?: Track }) {
   const nav = useNavigate()
-  const [st, send] = useReducer(practice, undefined, () => initPractice(parts, partId))
-  const [soundOn, setSoundOn] = useState(true)
+  const [st, send] = useReducer(practice, undefined, () => initPractice(parts, partId, only ? 'music' : 'video'))
+  const [wanted, setWanted] = useState<Sound>('music')
+  const [hidden, setHidden] = useState(false)
   const [left, setLeft] = useState(0)
   const [offset, setOffset] = useState(0)
   const videoEl = useRef<HTMLVideoElement>(null)
@@ -55,8 +74,17 @@ function Player({ choreo, videos, parts, partId, volume }: { choreo: Choreo; vid
   const video = videos.find((v) => v.id === part.videoId)
   const mirrored = video?.mirrored ?? false
   const { url, error } = useOpfsUrl(video?.opfsPath)
-  const { parts: allParts, chain, index } = st
-  const ranges = useMemo(() => rangesOf({ parts: allParts, chain, index } as typeof st), [allParts, chain, index])
+  const { parts: allParts, chain, index, picked } = st
+  const ranges = useMemo(() => rangesOf({ parts: allParts, chain, index, picked }), [allParts, chain, index, picked])
+  // Sa musique, si elle est calée sur cette vidéo. Sinon, le son de la vidéo.
+  const shift = only ? 0 : video?.musicOffsetSec
+  const track = only ?? (shift === undefined ? undefined : tracks.find((t) => t.id === video?.trackId))
+  const sound: Sound = only || (wanted === 'music' && track) ? 'music' : wanted === 'music' ? 'video' : wanted
+  const withMusic = sound === 'music'
+  const musicRanges = useMemo(() => ranges.map((r) => ({ startSec: r.startSec + (shift ?? 0), endSec: r.endSec + (shift ?? 0) })), [ranges, shift])
+  const music = useMusic({ path: withMusic ? track?.opfsPath : undefined, ranges: musicRanges, st, onLoopEnd: () => send({ type: 'LOOP_END' }) })
+  const noImage = !!only || (hidden && withMusic)
+  const ready = (only || !!url) && (!withMusic || music.ready)
   const total = totalSec(ranges)
   const busy = st.status === 'playing' || st.status === 'gap'
   useWakeLock(busy)
@@ -78,10 +106,15 @@ function Player({ choreo, videos, parts, partId, volume }: { choreo: Choreo; vid
   }, [status, run, gapSec, volume])
 
   // Position affichée.
+  const musicOffset = music.offset
   useEffect(() => {
-    const id = window.setInterval(() => { const v = videoEl.current; if (v && !v.seeking) setOffset(toOffset(ranges, v.currentTime)) }, 100)
+    const id = window.setInterval(() => {
+      const v = videoEl.current
+      if (withMusic) setOffset(musicOffset())
+      else if (v && !v.seeking) setOffset(toOffset(ranges, v.currentTime))
+    }, 100)
     return () => window.clearInterval(id)
-  }, [ranges])
+  }, [ranges, withMusic, musicOffset])
 
   // L'app passe en arrière-plan : pause.
   useEffect(() => {
@@ -91,25 +124,29 @@ function Player({ choreo, videos, parts, partId, volume }: { choreo: Choreo; vid
   }, [])
 
   /** À appeler dans la touche : Safari n'autorise le son (vidéo et bips) qu'à ce moment-là, pas après un décompte. */
-  const unlock = (sound = soundOn) => {
-    setAudioSession(sound ? 'video' : 'music')
+  const unlock = () => {
+    setAudioSession(sound === 'off' ? 'music' : 'video')
     void unlockAudio()
+    music.unlock()
     const v = videoEl.current
     if (v && v.paused) { void v.play().catch(() => undefined); v.pause() }
   }
   const toggle = () => {
+    if (!ready) return
     if (busy) { send({ type: 'PAUSE' }); return }
     unlock()
-    if (status === 'ready') void db.choreos.update(choreo.id, { lastPracticedAt: new Date().toISOString() })
+    if (status === 'ready') void db.choreos.update(choreoId, { lastPracticedAt: new Date().toISOString() })
     send({ type: status === 'paused' ? 'RESUME' : 'START' })
   }
   const restart = () => { if (!busy) unlock(); send({ type: 'RESTART' }) }
   const toggleMirror = () => { if (video) void db.danceVideos.update(video.id, { mirrored: !mirrored }) }
-  const toggleSound = () => { setAudioSession(soundOn ? 'music' : 'video'); setSoundOn(!soundOn) }
+  const chooseSound = (next: Sound) => { setAudioSession(next === 'off' ? 'music' : 'video'); music.unlock(); setWanted(next) }
+  const nudge = (d: number) => { if (video && shift !== undefined) void db.danceVideos.update(video.id, { musicOffsetSec: Math.round((shift + d) * 1000) / 1000 }) }
   const seekTo = (o: number) => {
     const { index: i, t } = fromOffset(ranges, o)
     cursor.current = i
     if (videoEl.current) videoEl.current.currentTime = t
+    if (withMusic) music.seek(o)
     setOffset(o)
   }
 
@@ -131,9 +168,10 @@ function Player({ choreo, videos, parts, partId, volume }: { choreo: Choreo; vid
     return () => window.removeEventListener('keydown', on)
   }, [])
 
-  if (error) return <Screen title="Vidéo introuvable" back={`/danse/${choreo.id}`} backLabel="Retour à la choré"><p className={s.empty}>Le fichier de cette vidéo n'est plus sur cet appareil. Supprime la vidéo de la choré, puis ajoute-la de nouveau.</p></Screen>
+  if (error) return <Screen title="Vidéo introuvable" back={`/danse/${choreoId}`} backLabel="Retour à la choré"><p className={s.empty}>Le fichier de cette vidéo n'est plus sur cet appareil. Supprime la vidéo de la choré, puis ajoute-la de nouveau.</p></Screen>
 
   const playingParts = activeParts(st)
+  const title = only ? (playingParts.length === st.parts.length && playingParts.length > 1 ? only.title : playingParts.map((p) => p.name).join(' + ')) : playingParts.length > 1 ? `${playingParts[0]!.name} à ${part.name}` : part.name
   const climbLeft = loopsToClimb(st)
   const pick = (on: boolean) => [c.pick, on ? c.pickOn : ''].join(' ')
   const setClimb = (climb: Partial<typeof st.climb>) => send({ type: 'SET_CLIMB', on: true, climb })
@@ -141,19 +179,21 @@ function Player({ choreo, videos, parts, partId, volume }: { choreo: Choreo; vid
   return (
     <main className={c.practice}>
       <div className={c.stage}>
-        <PracticeVideo
-          videoRef={videoEl} cursorRef={cursor} url={url} ranges={ranges} run={run} playing={status === 'playing'} rate={st.rate} muted={!soundOn} mirrored={mirrored}
+        {!only && <PracticeVideo
+          videoRef={videoEl} cursorRef={cursor} url={url} ranges={ranges} run={run} playing={status === 'playing' && !noImage} rate={st.rate} muted={sound !== 'video'} mirrored={mirrored}
+          follow={withMusic ? music.position : undefined}
           onLoopEnd={() => send({ type: 'LOOP_END' })} onStopped={() => send({ type: 'PAUSE' })}
-        />
-        {status === 'gap' && <div className={c.countdown}><strong>{left}</strong><span>{part.name}</span></div>}
+        />}
+        {noImage && track && <MusicStage track={track} ranges={musicRanges} offset={offset} parts={only ? st.parts : null} picked={st.picked ?? []} onPick={(ids) => send({ type: 'PICK', ids })} />}
+        {status === 'gap' && <div className={c.countdown}><strong>{left}</strong><span>{title}</span></div>}
       </div>
 
       <div className={c.panel}>
         <div className={c.panelHead}>
-          <IconButton label="Retour à la choré" onClick={() => nav(`/danse/${choreo.id}`)}><ChevronLeft size={24} aria-hidden="true" /></IconButton>
+          <IconButton label="Retour à la choré" onClick={() => nav(`/danse/${choreoId}`)}><ChevronLeft size={24} aria-hidden="true" /></IconButton>
           <div style={{ minWidth: 0 }}>
-            <h1>{playingParts.length > 1 ? `${playingParts[0]!.name} à ${part.name}` : part.name}</h1>
-            <p className={s.sub}>{plural(st.loops, 'boucle')} · {st.index + 1} sur {st.parts.length}</p>
+            <h1>{title}</h1>
+            <p className={s.sub}>{plural(st.loops, 'boucle')}{!only && ` · ${st.index + 1} sur ${st.parts.length}`}</p>
           </div>
         </div>
 
@@ -165,14 +205,29 @@ function Player({ choreo, videos, parts, partId, volume }: { choreo: Choreo; vid
         <div className={c.transport} role="group" aria-label="Lecture">
           <IconButton label="Partie précédente" disabled={!canPrev(st)} onClick={() => send({ type: 'PREV_PART' })}><SkipBack size={22} aria-hidden="true" /></IconButton>
           <IconButton label="Recommencer" onClick={restart}><RotateCcw size={22} aria-hidden="true" /></IconButton>
-          <button type="button" className={c.play} disabled={!url} aria-label={busy ? 'Pause' : 'Lecture'} onClick={toggle}>{busy ? <Pause size={34} aria-hidden="true" /> : <Play size={34} aria-hidden="true" />}</button>
+          <button type="button" className={c.play} disabled={!ready} aria-label={busy ? 'Pause' : 'Lecture'} onClick={toggle}>{busy ? <Pause size={34} aria-hidden="true" /> : <Play size={34} aria-hidden="true" />}</button>
           <IconButton label="Partie suivante" disabled={!canNext(st)} onClick={() => send({ type: 'NEXT_PART' })}><SkipForward size={22} aria-hidden="true" /></IconButton>
         </div>
 
-        <div className={c.two}>
-          <button type="button" className={pick(mirrored)} aria-pressed={mirrored} onClick={toggleMirror}><TrianglesCenterlineDashedVertical size={20} aria-hidden="true" />Miroir</button>
-          <button type="button" className={pick(soundOn)} aria-pressed={soundOn} onClick={toggleSound}>{soundOn ? <Volume2 size={20} aria-hidden="true" /> : <VolumeX size={20} aria-hidden="true" />}{soundOn ? 'Son activé' : 'Son coupé'}</button>
-        </div>
+        {withMusic && !music.ready && <p role={music.error ? 'alert' : 'status'} className={[s.msg, music.error ? s.msgErr : ''].join(' ')}>{music.error ?? 'Préparation de la musique…'}</p>}
+
+        {!only && (
+          <>
+            <div className={track ? c.two : c.group}>
+              <button type="button" className={pick(mirrored)} aria-pressed={mirrored} onClick={toggleMirror}><TrianglesCenterlineDashedVertical size={20} aria-hidden="true" />Miroir</button>
+              {track && <button type="button" className={pick(hidden)} aria-pressed={hidden} disabled={!withMusic} onClick={() => setHidden(!hidden)}><EyeOff size={20} aria-hidden="true" />Sans image</button>}
+            </div>
+            <div className={c.group} role="group" aria-label="Son">
+              <span className={ui.label}>Son</span>
+              <div className={track ? c.three : c.two}>
+                <button type="button" className={pick(sound === 'video')} aria-pressed={sound === 'video'} onClick={() => chooseSound('video')}><Volume2 size={20} aria-hidden="true" />Vidéo</button>
+                {track && <button type="button" className={pick(withMusic)} aria-pressed={withMusic} onClick={() => chooseSound('music')}><Music size={20} aria-hidden="true" />Musique</button>}
+                <button type="button" className={pick(sound === 'off')} aria-pressed={sound === 'off'} onClick={() => chooseSound('off')}><VolumeX size={20} aria-hidden="true" />Muet</button>
+              </div>
+              {!track && tracks.length > 0 && video && <Button onClick={() => nav(`/danse/caler/${video.id}`)}><Music size={20} aria-hidden="true" />Utiliser ma musique</Button>}
+            </div>
+          </>
+        )}
 
         <div className={c.group} role="group" aria-label="Vitesse">
           <span className={ui.label}>Vitesse</span>
@@ -181,7 +236,7 @@ function Player({ choreo, videos, parts, partId, volume }: { choreo: Choreo; vid
           </div>
         </div>
 
-        <div className={c.box}>
+        {!only && <div className={c.box}>
           <div className={c.line}><span>Enchaîner les parties</span><Switch label="Enchaîner les parties" on={st.chain} onChange={(on) => send({ type: 'SET_CHAIN', on })} /></div>
           {st.chain && (
             <div className={c.boxBody}>
@@ -189,7 +244,7 @@ function Player({ choreo, videos, parts, partId, volume }: { choreo: Choreo; vid
               {canStep(st) && <Button variant="primary" onClick={() => send({ type: 'STEP_OK' })}><Check size={20} aria-hidden="true" />C'est bon</Button>}
             </div>
           )}
-        </div>
+        </div>}
 
         <div className={c.group} role="group" aria-label="Pause entre deux boucles">
           <span className={ui.label}>Pause entre deux boucles</span>
@@ -210,7 +265,49 @@ function Player({ choreo, videos, parts, partId, volume }: { choreo: Choreo; vid
             </div>
           )}
         </div>
+
+        {!only && withMusic && video && (
+          <div className={c.group} role="group" aria-label="Calage de la musique">
+            <span className={ui.label}>Calage de la musique</span>
+            <span className={ui.hint}>Si elle tombe après les mouvements, touche « Plus tôt ».</span>
+            <div className={c.two}>
+              <button type="button" className={c.pick} onClick={() => nudge(0.05)}>Plus tôt · 0,05 s</button>
+              <button type="button" className={c.pick} onClick={() => nudge(-0.05)}>Plus tard · 0,05 s</button>
+              <button type="button" className={c.pick} onClick={() => nudge(0.2)}>Plus tôt · 0,2 s</button>
+              <button type="button" className={c.pick} onClick={() => nudge(-0.2)}>Plus tard · 0,2 s</button>
+            </div>
+            <Button onClick={() => nav(`/danse/caler/${video.id}`)}>Refaire le calage</Button>
+          </div>
+        )}
       </div>
     </main>
+  )
+}
+
+/** À la place de l'image : la chanson, le passage joué, et, en musique seule, le choix des parties. */
+function MusicStage({ track, ranges, offset, parts, picked, onPick }: { track: Track; ranges: Range[]; offset: number; parts: PracticePart[] | null; picked: string[]; onPick: (ids: string[]) => void }) {
+  const pct = (t: number) => `${(Math.min(track.durationSec, Math.max(0, t)) / track.durationSec) * 100}%`
+  const all = parts?.every((p) => picked.includes(p.id))
+  return (
+    <div className={c.music}>
+      <strong className={c.musicTitle}>{track.title}</strong>
+      <div className={c.musicWave}>
+        <Waveform peaks={track.peaks} className={c.musicSvg} />
+        {ranges.map((r) => <span key={r.startSec} className={c.musicOn} style={{ left: pct(r.startSec), width: `calc(${pct(r.endSec)} - ${pct(r.startSec)})` }} />)}
+        <span className={c.musicHead} style={{ left: pct(fromOffset(ranges, offset).t) }} />
+      </div>
+      {parts && parts.length > 1 && (
+        <>
+          <p className={s.empty}>Touche les parties à jouer en boucle.</p>
+          <div className={c.musicParts} role="group" aria-label="Parties à jouer">
+            <button type="button" className={[c.pick, c.wide, all ? c.pickOn : ''].join(' ')} aria-pressed={all} onClick={() => onPick(all ? [parts[0]!.id] : parts.map((p) => p.id))}>Toute la chanson</button>
+            {parts.map((p) => {
+              const on = !all && picked.includes(p.id)
+              return <button key={p.id} type="button" className={[c.pick, c.wide, on ? c.pickOn : ''].join(' ')} aria-pressed={on} onClick={() => onPick(all ? [p.id] : on ? picked.filter((x) => x !== p.id) : [...picked, p.id])}>{p.name}</button>
+            })}
+          </div>
+        </>
+      )}
+    </div>
   )
 }

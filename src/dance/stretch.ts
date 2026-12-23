@@ -6,23 +6,50 @@ const FRAME_SEC = 0.06
 const SEARCH_SEC = 0.012
 const COARSE = 4
 
-export function stretch(channels: Float32Array[], sampleRate: number, rate: number): Float32Array[] {
-  const input = channels[0]?.length ?? 0
-  const length = Math.round(input / rate)
-  if (rate === 1 || !input) return channels.map((c) => c.slice())
-  const half = Math.round((FRAME_SEC * sampleRate) / 2)
-  const size = half * 2
-  if (input < size * 2) return channels.map(() => new Float32Array(length))
-  const search = Math.round(SEARCH_SEC * sampleRate)
-  const maxPos = input - size
+/** Somme des voies : sert à chercher les raccords. */
+export function mixDown(channels: Float32Array[]): Float32Array {
+  const mono = new Float32Array(channels[0]?.length ?? 0)
+  for (const c of channels) for (let i = 0; i < mono.length; i++) mono[i]! += c[i]!
+  return mono
+}
 
-  const mono = new Float32Array(input)
-  for (const c of channels) for (let i = 0; i < input; i++) mono[i]! += c[i]!
-  const win = new Float32Array(size)
-  for (let i = 0; i < size; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size)
+/** Fabrique le son étiré au fur et à mesure : une chanson entière n'est jamais préparée d'un bloc. */
+export class Stretcher {
+  /** Nombre d'échantillons qui restent à produire. */
+  remaining: number
+  private readonly half: number
+  private readonly search: number
+  private readonly maxPos: number
+  private readonly win: Float32Array
+  /** Deuxième moitié du dernier morceau, en attente du suivant. */
+  private readonly tail: Float32Array[]
+  private k = 0
+  private prev = 0
+
+  constructor(private channels: Float32Array[], private mono: Float32Array, sampleRate: number, private rate: number, private start = 0) {
+    this.half = Math.round((FRAME_SEC * sampleRate) / 2)
+    this.search = Math.round(SEARCH_SEC * sampleRate)
+    this.maxPos = mono.length - this.half * 2
+    this.remaining = Math.max(0, Math.round((mono.length - start) / rate))
+    this.win = Float32Array.from({ length: this.half * 2 }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * i) / this.half))
+    this.tail = channels.map(() => new Float32Array(this.half))
+  }
+
+  /** Les prochains échantillons : `min` au moins, sauf à la fin. */
+  read(min: number): Float32Array[] {
+    const n = Math.min(this.remaining, Math.ceil(min / this.half) * this.half)
+    const out = this.channels.map(() => new Float32Array(n))
+    if (this.rate === 1) {
+      out.forEach((o, c) => o.set(this.channels[c]!.subarray(this.start, this.start + n)))
+      this.start += n
+    } else if (this.maxPos >= this.half * 2) for (let at = 0; at < n; at += this.half) this.block(out, at, Math.min(this.half, n - at))
+    this.remaining -= n
+    return out
+  }
 
   /** Ressemblance entre deux endroits du son, sur une demi-fenêtre. */
-  const score = (a: number, b: number, step: number) => {
+  private score(a: number, b: number, step: number): number {
+    const { mono, half } = this
     let dot = 0
     let energy = 1e-9
     for (let i = 0; i < half; i += step) {
@@ -33,20 +60,19 @@ export function stretch(channels: Float32Array[], sampleRate: number, rate: numb
     return dot / Math.sqrt(energy)
   }
 
-  const out = channels.map(() => new Float32Array(length))
-  let prev = 0
-  for (let k = 0; k * half < length; k++) {
-    let pos = 0
-    if (k > 0) {
-      const ideal = Math.min(maxPos, Math.round(k * half * rate))
-      const follow = Math.min(maxPos, prev + half) // la suite naturelle du morceau précédent
+  private block(out: Float32Array[], at: number, count: number): void {
+    const { half, maxPos, search, win } = this
+    const first = this.k === 0
+    const ideal = Math.min(maxPos, this.start + Math.round(this.k * half * this.rate))
+    let pos = ideal
+    if (!first) {
+      const follow = Math.min(maxPos, this.prev + half) // la suite naturelle du morceau précédent
       const lo = Math.max(0, ideal - search)
       const hi = Math.min(maxPos, ideal + search)
       let best = -Infinity
-      pos = ideal
       const scan = (from: number, to: number, step: number, stride: number) => {
         for (let p = from; p <= to; p += step) {
-          const v = score(p, follow, stride)
+          const v = this.score(p, follow, stride)
           if (v > best) { best = v; pos = p }
         }
       }
@@ -55,25 +81,30 @@ export function stretch(channels: Float32Array[], sampleRate: number, rate: numb
       best = -Infinity
       scan(Math.max(lo, around - COARSE), Math.min(hi, around + COARSE), 1, 2)
     }
-    const at = k * half
-    for (let c = 0; c < channels.length; c++) {
-      const src = channels[c]!
+    this.channels.forEach((src, c) => {
+      const tail = this.tail[c]!
       const dst = out[c]!
       // Tout premier demi-morceau : rien avant lui, donc pas de fondu d'entrée.
-      for (let i = 0; i < size && at + i < length; i++) dst[at + i]! += src[pos + i]! * (k === 0 && i < half ? 1 : win[i]!)
-    }
-    prev = pos
+      for (let i = 0; i < count; i++) dst[at + i] = tail[i]! + src[pos + i]! * (first ? 1 : win[i]!)
+      for (let i = 0; i < half; i++) tail[i] = src[pos + half + i]! * win[half + i]!
+    })
+    this.prev = pos
+    this.k++
   }
-  return out
+}
+
+export function stretch(channels: Float32Array[], sampleRate: number, rate: number): Float32Array[] {
+  const s = new Stretcher(channels, mixDown(channels), sampleRate, rate)
+  return s.read(s.remaining)
 }
 
 /** Fondu très court aux deux bouts, pour que la reprise de la boucle ne claque pas. */
-export function softenEdges(channels: Float32Array[], sampleRate: number, sec = 0.005): void {
+export function softenEdges(channels: Float32Array[], sampleRate: number, sec = 0.005, start = true, end = true): void {
   const n = Math.round(sec * sampleRate)
   for (const c of channels) {
     for (let i = 0; i < Math.min(n, c.length >> 1); i++) {
-      c[i]! *= i / n
-      c[c.length - 1 - i]! *= i / n
+      if (start) c[i]! *= i / n
+      if (end) c[c.length - 1 - i]! *= i / n
     }
   }
 }

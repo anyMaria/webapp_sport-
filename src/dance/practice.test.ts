@@ -77,6 +77,15 @@ describe('répétition', () => {
     expect(rangesOf(run(initPractice(parts, 'b'), { type: 'SET_CHAIN', on: true }))).toEqual([{ startSec: 0, endSec: 20 }])
   })
 
+  it('musique seule : on choisit librement les parties, il en reste toujours une', () => {
+    let s = initPractice(parts, 'b', 'music')
+    expect(s).toMatchObject({ picked: ['b'], gapSec: 0 })
+    s = run(s, { type: 'PICK', ids: ['c', 'a'] })
+    expect(rangesOf(s)).toEqual([{ startSec: 0, endSec: 10 }, { startSec: 25, endSec: 30 }])
+    expect(run(s, { type: 'PICK', ids: [] })).toBe(s)
+    expect(run(s, { type: 'NEXT_PART' })).toMatchObject({ picked: ['b'], index: 1 })
+  })
+
   it('position dans l’extrait et instant de la vidéo se correspondent', () => {
     const ranges = [{ startSec: 0, endSec: 20 }, { startSec: 25, endSec: 30 }]
     expect(totalSec(ranges)).toBe(25)

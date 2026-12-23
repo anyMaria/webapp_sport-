@@ -17,3 +17,5 @@
 .value { min-width: 64px; text-align: center; font-family: var(--font-title); font-weight: 600; font-size: 20px; font-variant-numeric: tabular-nums; }
 .select, .range { min-height: var(--touch); border-radius: var(--radius-s); border: 2px solid var(--border); background: var(--bg-deep); padding: 0 12px; max-width: 320px; }
 .range { padding: 0; accent-color: var(--effort); width: 240px; }
+/* Téléphone : le réglage passe sous son libellé au lieu d'élargir la page. */
+@media (max-width: 600px) { .row { flex-wrap: wrap; } .select, .range { max-width: 100%; } }

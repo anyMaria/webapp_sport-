@@ -102,7 +102,7 @@ export function Settings() {
   return (
     <Screen title="Réglages" subtitle={synced ? 'Tes données suivent sur tous tes appareils.' : 'Tout reste sur cet appareil.'}>
       <div className={s.grid}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
           <Card title="Son">
             <Row label="Volume des bips">
               <input className={ui.range} type="range" min={0} max={1} step={0.05} value={settings.beepVolume} aria-label="Volume des bips" onChange={(e) => void saveSettings({ beepVolume: Number(e.target.value) })} />
@@ -141,7 +141,7 @@ export function Settings() {
           </Card>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
           <SyncCard onBackup={() => void exportFile()} />
 
           <Card title="Données">

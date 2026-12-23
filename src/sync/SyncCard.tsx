@@ -111,7 +111,7 @@ export function SyncCard({ onBackup }: { onBackup: () => void }) {
                   {[...waiting, ...online].map((f) => (
                     <div key={f.path} className={c.file}>
                       <div className={c.fileHead}>
-                        <span><strong>{f.title}</strong><span className={ui.hint}>{formatBytes(f.sizeBytes)}</span></span>
+                        <span><strong>{f.title}</strong><span className={ui.hint}>{f.sizeBytes < 1e6 ? 'moins de 1 Mo' : formatBytes(f.sizeBytes)}</span></span>
                         <IconButton label={`Supprimer ${f.title}`} onClick={() => setDropping(f.path)}><Trash2 size={18} aria-hidden="true" /></IconButton>
                       </div>
                       {dropping === f.path ? (
@@ -122,7 +122,7 @@ export function SyncCard({ onBackup }: { onBackup: () => void }) {
                             <Button onClick={() => setDropping(null)}>Annuler</Button>
                           </div>
                         </div>
-                      ) : <FileState path={f.path} />}
+                      ) : <FileState path={f.path} manage />}
                     </div>
                   ))}
                 </div>

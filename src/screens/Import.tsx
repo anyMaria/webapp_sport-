@@ -90,7 +90,7 @@ export function Import() {
   )
 
   return (
-    <Screen title="Importer une vidéo" subtitle="Choisis d'où vient ta vidéo. Les fichiers restent sur cet iPad." step={1}>
+    <Screen title="Importer une vidéo" subtitle="Choisis d'où vient ta vidéo. Tu gardes tes fichiers." step={1}>
       <SyncNotice />
       <div className={c.sources}>
         <Card title="Réseaux sociaux">

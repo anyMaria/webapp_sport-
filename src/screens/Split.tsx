@@ -43,7 +43,7 @@ export function Split() {
   const { sourceId = '' } = useParams()
   const source = useLiveQuery(() => db.sources.get(sourceId), [sourceId])
   if (source === undefined) return null
-  if (source === null) return <Screen title="Vidéo introuvable"><p className={s.empty}>Cette vidéo n'est plus sur l'iPad.</p></Screen>
+  if (source === null) return <Screen title="Vidéo introuvable"><p className={s.empty}>Cette vidéo n'est plus sur cet appareil.</p></Screen>
   return <SplitEditor source={source} />
 }
 

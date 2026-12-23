@@ -15,8 +15,11 @@ function usePlace(path: string | undefined) {
   return { fileId, here: sync.local.has(path), online: sync.online[fileId], transfer: sync.transfers[path] }
 }
 
-/** Où se trouve un fichier, en toutes lettres, et ce qu'on peut en faire. */
-export function FileState({ path }: { path?: string }) {
+/** Une copie plus petite ne vaut pas la peine d'être retirée. */
+const WORTH_FREEING = 5e6
+
+/** Où se trouve un fichier, en toutes lettres. `manage` : propose aussi de retirer la copie de cet appareil. */
+export function FileState({ path, manage = false }: { path?: string; manage?: boolean }) {
   const p = usePlace(path)
   if (!p || !path) return null
   const { fileId, here, online, transfer } = p
@@ -33,7 +36,7 @@ export function FileState({ path }: { path?: string }) {
     <div className={c.state}>
       <span>{here ? (online ? 'Sur cet appareil et en ligne' : "Sur cet appareil, pas encore en ligne") : online ? 'En ligne' : "Pas encore envoyée par ton autre appareil"}</span>
       {!here && online && <Button onClick={() => void requestFiles([path])}><CloudDownload size={18} aria-hidden="true" />Télécharger</Button>}
-      {here && online && <Button onClick={() => void freeSpace({ fileId, path })}><HardDriveDownload size={18} aria-hidden="true" />Libérer {formatBytes(online)} ici</Button>}
+      {manage && here && online && online >= WORTH_FREEING && <Button onClick={() => void freeSpace({ fileId, path })}><HardDriveDownload size={18} aria-hidden="true" />Libérer {formatBytes(online)} ici</Button>}
     </div>
   )
 }

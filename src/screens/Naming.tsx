@@ -53,7 +53,7 @@ export function Naming() {
     return () => { alive = false }
   }, [sourceId])
   if (initial === undefined) return null
-  if (initial === null) return <Screen title="Vidéo introuvable"><p className={s.empty}>Cette vidéo n'est plus sur l'iPad.</p></Screen>
+  if (initial === null) return <Screen title="Vidéo introuvable"><p className={s.empty}>Cette vidéo n'est plus sur cet appareil.</p></Screen>
   if (!initial.items.length) return <Screen title="Nommer les exercices"><p className={s.empty}>Découpe d'abord cette vidéo.</p></Screen>
   return <NamingEditor key={sourceId} source={initial.source} initial={initial.items} saved={initial.saved} />
 }

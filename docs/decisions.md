@@ -145,3 +145,16 @@ Décisions prises par Claude Code quand le plan ne tranchait pas. Option la plus
 | D3 | Pas de choix d'un extrait de musique partie par partie (`clipId`) : le calage de la vidéo suffit. À ajouter si une vidéo du professeur n'est pas au tempo de la chanson. | Option la plus simple. |
 | D3 | Une musique dure 10 minutes au plus, vérifié avant décodage. | Un mix de 55 minutes occupait 2,5 Go de mémoire et pouvait faire planter l'onglet. |
 | D3 | Stockage refusé par le navigateur (navigation privée) : message clair dès l'ouverture d'une choré, au lieu d'un message anglais « unknown transient reason (e.g. out of memory) ». | Retour de l'utilisatrice, 23/12/2026. |
+| D3 | Caler la musique : la chanson se glisse sous la vidéo, comme dans une app de montage, à la place de « Le 1 est ici ». L'app propose d'abord un calage en comparant les deux sons (`align.ts`), sur l'appareil. Une vidéo dont le son ne se lit pas (WebM, plus de 10 min) se cale à l'oreille. | Retour de l'utilisatrice, 23/12/2026. |
+| D3 | Musique calée : ses parties sont celles de la vidéo, il n'y a rien à découper deux fois. Un découpage propre à la chanson reste possible, avec un choix entre les deux. | Retour de l'utilisatrice, 23/12/2026. |
+| D4, D5, D2 | Construites d'affilée, sans arrêt entre les phases. | Demande de l'utilisatrice, 23/12/2026 : tout finir, puis elle relit tout. |
+| D4 | La prise commence avec le passage et s'arrête avec lui. L'instant de départ est mesuré pendant la lecture ; un réglage fin reste possible à la comparaison. Quitter l'app efface la prise en cours. | Rien à lancer ni à couper à la main. |
+| D4 | Supprimer une prise garde ses erreurs dans « À retravailler ». | L'erreur reste à corriger. |
+| D5 | Le tempo se tape pendant la lecture, à n'importe quelle vitesse, en commençant sur un « 1 ». On peut ensuite déplacer le « 1 » d'un temps et doubler ou diviser le tempo. | Une seule manipulation, corrigeable. |
+| D5 | « Réussi à 0,75x » note la meilleure vitesse et fait avancer le niveau : « En cours », puis « Acquise » à 1x. | Le niveau suit ce qui est vraiment réussi. |
+| D5 | « Mélanger » joue une autre partie de la même vidéo à chaque boucle et ne se combine pas avec « Enchaîner ». | Deux façons opposées de choisir la suite. |
+| D5 | « Noter dans ma semaine » crée une seule activité « Danse » par jour ; la noter de nouveau met sa durée à jour. | Pas de doublon dans la semaine. |
+| D2 | Les changements se repèrent en comparant chaque fiche à son empreinte, au lieu des crochets (hooks) de la base prévus au plan. | Rien ne peut être oublié, même après une restauration de sauvegarde. |
+| D2 | Les fiches et les musiques arrivent toutes seules ; les vidéos arrivent à l'ouverture de leur choré ou d'une touche. Réglage « Garder aussi toutes les vidéos ici » pour tout avoir. | Ne pas remplir un téléphone sans prévenir. |
+| D2 | La voix des consignes reste propre à chaque appareil. | Les voix installées ne sont pas les mêmes. |
+| D2 | L'app installée peut tourner (portrait ou paysage). | La danse se travaille aussi au téléphone, debout. |

@@ -149,7 +149,7 @@ export function Settings() {
               <span style={{ fontFamily: 'var(--font-title)', fontWeight: 600, fontSize: 20 }}>{storage ? `${formatBytes(storage.usage)} sur ${formatBytes(storage.quota)}` : '…'}</span>
             </Row>
             {storage && storage.quota > 0 && storage.usage / storage.quota >= 0.8 && (
-              <p role="alert" className={[s.msg, s.msgErr].join(' ')} style={{ color: 'var(--transition)' }}>Il reste peu d'espace sur l'iPad. Supprime une vidéo dont tu n'as plus besoin.</p>
+              <p role="alert" className={[s.msg, s.msgErr].join(' ')} style={{ color: 'var(--transition)' }}>Il reste peu d'espace sur cet appareil. Supprime une vidéo dont tu n'as plus besoin.</p>
             )}
             {storage && !storage.persisted && (
               <div className={s.actions}>

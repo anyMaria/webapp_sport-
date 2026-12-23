@@ -74,7 +74,7 @@ export function Home() {
   // Premiers pas : où en est-elle des trois étapes ?
   const firstStep = sources.length === 0 ? 1 : exercises.length === 0 ? 2 : 4
   const firstSteps = [
-    { title: 'Importe une vidéo', text: 'Un TikTok enregistré, un lien YouTube ou un fichier. Tout reste sur cet iPad.', label: 'Importer une vidéo', to: '/import' },
+    { title: 'Importe une vidéo', text: 'Un TikTok enregistré, un lien YouTube ou un fichier. Tu gardes tes fichiers.', label: 'Importer une vidéo', to: '/import' },
     { title: 'Découpe-la en exercices', text: "À la main, au rythme régulier, ou avec l'IA qui pose les coupes.", label: toCut[0] ? `Découper « ${toCut[0].title} »` : 'Voir mes vidéos', to: toCut[0] ? `/decoupage/${toCut[0].id}` : '/videos' },
     { title: 'Nomme les exercices', text: 'Le nom que dira la voix, une consigne, la zone du corps.', label: '', to: '' },
     { title: 'Crée ta séance', text: 'Choisis tes exercices et la durée de chacun.', label: 'Créer ma séance', to: toCompose[0] ? `/composer/nouvelle?video=${toCompose[0].id}` : '/composer/nouvelle' },

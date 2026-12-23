@@ -1,23 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { Btn, fmtBytes, Log, TestCard, useLog } from '../ui'
+import { LoopPlayer } from '../../dance/loopPlayer'
+import { takeOver } from './exclusive'
 import { errText } from './media'
 import s from '../lab.module.css'
 
 const REC_SEC = 30
 const TYPES = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm']
 
-export function D4Record({ music, onTake }: { music: string | null; onTake: (b: Blob) => void }) {
+export function D4Record({ music, onTake }: { music: Blob | null; onTake: (b: Blob) => void }) {
   const { lines, add } = useLog('d4')
   const view = useRef<HTMLVideoElement>(null)
-  const audio = useRef<HTMLAudioElement>(null)
+  const player = useRef<LoopPlayer | null>(null)
   const stopRef = useRef<(() => void) | null>(null)
   const [left, setLeft] = useState<number | null>(null)
 
-  useEffect(() => () => stopRef.current?.(), [])
+  useEffect(() => () => { stopRef.current?.(); player.current?.close() }, [])
 
   const start = async () => {
-    const a = audio.current
-    if (!a || !view.current) return
+    if (!music || !view.current) return
+    const a = (player.current ??= new LoopPlayer())
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { add("Ce navigateur ne sait pas filmer."); return }
     setLeft(REC_SEC)
     let stream: MediaStream | null = null
@@ -29,7 +31,7 @@ export function D4Record({ music, onTake }: { music: string | null; onTake: (b: 
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onHide)
       stream?.getTracks().forEach((t) => t.stop())
-      a.pause()
+      a.stop()
       setLeft(null)
       stopRef.current = null
     }
@@ -38,10 +40,13 @@ export function D4Record({ music, onTake }: { music: string | null; onTake: (b: 
       if (rec && rec.state !== 'inactive') rec.stop()
       else release()
     }
+    takeOver(() => stopRef.current?.())
+    a.unlock()
     try {
       // La musique démarre avant la caméra : on entend si son volume change.
-      a.currentTime = 0
-      await a.play()
+      const total = await a.load(music)
+      if (cancelled) { release(); return }
+      await a.play(0, Math.min(40, total), 1)
       add('Musique lancée. La caméra démarre dans 4 s : écoute si le volume change.')
       await new Promise((r) => window.setTimeout(r, 4000))
       if (cancelled) { release(); return }
@@ -51,7 +56,7 @@ export function D4Record({ music, onTake }: { music: string | null; onTake: (b: 
       view.current.srcObject = stream
       await view.current.play()
       const st = stream.getVideoTracks()[0]!.getSettings()
-      add(`Caméra : ${st.width} x ${st.height}, ${Math.round(st.frameRate ?? 0)} images/s. Musique ${a.paused ? 'ARRÊTÉE par la caméra' : 'toujours en lecture'}.`)
+      add(`Caméra : ${st.width} x ${st.height}, ${Math.round(st.frameRate ?? 0)} images/s. Musique ${a.running ? 'toujours en lecture' : 'ARRÊTÉE par la caméra'}.`)
       const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t))
       const r = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2_500_000 })
       rec = r
@@ -60,7 +65,7 @@ export function D4Record({ music, onTake }: { music: string | null; onTake: (b: 
       r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
       r.onerror = () => add("L'enregistrement a échoué.")
       r.onstop = () => {
-        add(`Fin de l'enregistrement. Musique ${a.paused ? 'arrêtée' : 'en lecture'}.`)
+        add(`Fin de l'enregistrement. Musique ${a.running ? 'en lecture' : 'arrêtée'}.`)
         release()
         const blob = new Blob(chunks, { type: r.mimeType || mimeType })
         if (!blob.size) { add('Fichier vide : échec.'); return }
@@ -89,7 +94,6 @@ export function D4Record({ music, onTake }: { music: string | null; onTake: (b: 
       hint="Le volume a-t-il baissé ? La musique s'est-elle coupée ?"
     >
       <video ref={view} className={s.video} muted playsInline style={{ transform: 'scaleX(-1)', display: left === null ? 'none' : undefined }} />
-      {music && <audio ref={audio} src={music} preload="auto" loop />}
       <div className={s.actions}>
         <Btn primary disabled={!music || left !== null} onClick={() => void start()}>Me filmer {REC_SEC} s</Btn>
         <Btn disabled={left === null} onClick={() => stopRef.current?.()}>Arrêter</Btn>

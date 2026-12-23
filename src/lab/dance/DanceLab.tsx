@@ -21,11 +21,12 @@ function useFileUrl(): [string | null, (b: Blob | undefined) => void] {
 /** Tests sur iPad de la section Danse (phase D0, voir docs/PLAN-DANSE.md). */
 export function DanceLab() {
   const [video, setVideo] = useFileUrl()
-  const [song, setSong] = useFileUrl()
+  const [videoFile, setVideoFile] = useState<File | null>(null)
+  const [song, setSong] = useState<File | null>(null)
   const [take, setTake] = useFileUrl()
   const [report, setReport] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
-  const music = song ?? video
+  const music = song ?? videoFile
   useWakeLock(true)
 
   const copy = async () => {
@@ -44,24 +45,25 @@ export function DanceLab() {
       <header className={s.head}>
         <Link to="/" style={{ color: 'var(--text-muted)' }}>Retour</Link>
         <h1>Tests pour la danse</h1>
-        <p className={s.muted}>Environ dix minutes, sur l'iPad. Mets le son, choisis tes fichiers, puis fais les tests dans l'ordre en donnant un verdict à chacun. À la fin, copie le rapport.</p>
+        <p className={s.muted}>Environ dix minutes, sur l'iPad. Mets le son, garde l'écran ouvert, choisis tes fichiers, puis fais les tests dans l'ordre en donnant un verdict à chacun. À la fin, copie le rapport.</p>
       </header>
 
       <section className={s.card} aria-labelledby="files-h">
         <h2 id="files-h">Tes fichiers</h2>
         <div className={s.row}>
           <Field label="Une vidéo de danse, avec du son">
-            <input type="file" accept="video/*" onChange={(e) => setVideo(e.target.files?.[0])} />
+            <input type="file" accept="video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setVideo(f); setVideoFile(f) } }} />
           </Field>
           <Field label="Une chanson (facultatif)">
-            <input type="file" accept="audio/*,video/*" onChange={(e) => setSong(e.target.files?.[0])} />
+            {/* Pas de filtre : avec un filtre, l'iPad peut griser les MP3 rangés dans Fichiers. */}
+            <input type="file" onChange={(e) => setSong(e.target.files?.[0] ?? null)} />
           </Field>
         </div>
-        <p className={s.muted}>{!video ? 'Commence par choisir une vidéo.' : song ? 'Vidéo et chanson prêtes.' : 'Vidéo prête. Sans chanson, le son de la vidéo sert de musique.'}</p>
+        <p className={s.muted}>{!video ? 'Commence par choisir une vidéo.' : song ? `Vidéo et chanson prêtes : ${song.name}.` : 'Vidéo prête. Sans chanson, le son de la vidéo sert de musique.'}</p>
       </section>
 
       <D1Slow url={video} />
-      <D2Loop url={music} />
+      <D2Loop file={music} />
       <D3Pair video={video} music={music} />
       <D4Record music={music} onTake={setTake} />
       <D5Compare video={video} take={take} />

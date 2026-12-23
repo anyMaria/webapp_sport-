@@ -1,80 +1,62 @@
 import { useEffect, useRef, useState } from 'react'
+import { LoopPlayer } from '../../dance/loopPlayer'
 import { Btn, Field, Log, TestCard, useLog } from '../ui'
-import { applyRate, errText, fmtRate, RATES, seek, summary } from './media'
+import { takeOver } from './exclusive'
+import { errText, fmtRate, RATES } from './media'
 import s from '../lab.module.css'
 
 const LOOP_SEC = 8
 
-export function D2Loop({ url }: { url: string | null }) {
+export function D2Loop({ file }: { file: Blob | null }) {
   const { lines, add } = useLog('d2')
-  const audio = useRef<HTMLAudioElement>(null)
-  const stopRef = useRef<(() => void) | null>(null)
+  const player = useRef<LoopPlayer | null>(null)
   const [start, setStart] = useState(10)
   const [rate, setRate] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  useEffect(() => () => stopRef.current?.(), [])
+  useEffect(() => () => player.current?.close(), [])
+  const stop = () => {
+    const p = player.current?.position()
+    player.current?.stop()
+    setRate(null)
+    if (p) add(`Arrêt après ${p.loop} boucles complètes.`)
+  }
 
   const run = async (r: number) => {
-    const a = audio.current
-    if (!a) return
-    stopRef.current?.()
-    // Extrait ramené dans le morceau s'il est trop court.
-    const from = Math.max(0, Math.min(start, (a.duration || 0) - LOOP_SEC))
-    applyRate(a, r)
+    if (!file) return
+    takeOver(stop)
+    const p = (player.current ??= new LoopPlayer())
+    p.unlock()
+    setBusy(true)
     setRate(r)
-    const gaps: number[] = []
-    let stopped = false
-    let waitingSince: number | null = null
-    stopRef.current = () => {
-      if (stopped) return
-      stopped = true
-      a.pause()
-      setRate(null)
-      add(`Arrêt à ${fmtRate(r)}. Reprise : ${summary(gaps)}.`)
-    }
     try {
-      // play() d'abord : Safari n'accepte le son que dans le geste de l'utilisatrice.
-      const started = a.play()
-      a.currentTime = from
-      await started
+      const total = await p.load(file)
+      const len = Math.min(LOOP_SEC, total)
+      const from = Math.max(0, Math.min(start, total - len))
+      const ms = await p.play(from, len, r)
+      if (ms !== null) add(`Boucle de ${len.toFixed(1)} s à partir de ${from.toFixed(0)} s, à ${fmtRate(r)}. Préparée en ${ms.toFixed(0)} ms.`)
     } catch (e) {
-      add(`Lecture refusée : ${errText(e)}`)
-      return
+      add(`Échec : ${errText(e)}`)
+      setRate(null)
+    } finally {
+      setBusy(false)
     }
-    add(`Boucle de ${LOOP_SEC} s à partir de ${from.toFixed(0)} s, à ${fmtRate(r)}.`)
-    const tick = () => {
-      if (stopped) return
-      if (waitingSince !== null) {
-        // La reprise est effective quand la position avance de nouveau depuis le début de l'extrait.
-        if (!a.seeking && a.currentTime > from + 0.01 && a.currentTime < from + 2) {
-          gaps.push(performance.now() - waitingSince)
-          waitingSince = null
-          if (gaps.length % 3 === 0) add(`Reprise de la boucle : ${summary(gaps)}`)
-        }
-      } else if (a.currentTime >= from + LOOP_SEC || a.ended) {
-        waitingSince = performance.now()
-        void seek(a, from).then(() => { if (!stopped && a.paused) void a.play().catch(() => undefined) })
-      }
-      requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
   }
 
   return (
     <TestCard
       id="d2" num={2} title="Musique en boucle au ralenti"
-      how="Lance la boucle à chaque vitesse et laisse-la tourner au moins 4 fois. Écoute le moment où elle recommence."
-      passIf="La musique reprend sans trou gênant et garde sa hauteur normale."
+      how="Nouvelle méthode, sans pause. Lance chaque vitesse et laisse passer au moins 3 reprises (à 0,5x, une boucle dure 16 s). Écoute le moment où elle recommence, et la qualité du son ralenti."
+      passIf="Aucun blanc à la reprise, et un son ralenti agréable."
       planB="Une courte pause entre deux boucles."
-      hint="Entends-tu un blanc ou un claquement à la reprise ? À quelle vitesse ?"
+      hint="Entends-tu un blanc à la reprise ? Le son ralenti est-il agréable ?"
     >
-      {url && <audio ref={audio} src={url} preload="auto" />}
       <div className={s.row}>
         <Field label="Début de l'extrait (s)">
           <input type="number" min={0} step={1} value={start} onChange={(e) => setStart(Math.max(0, Number(e.target.value)))} style={{ width: 110 }} />
         </Field>
-        {RATES.map((r) => <Btn key={r} disabled={!url} pressed={rate === r} onClick={() => void run(r)}>{fmtRate(r)}</Btn>)}
-        <Btn disabled={!url} onClick={() => stopRef.current?.()}>Arrêter</Btn>
+        {RATES.map((r) => <Btn key={r} disabled={!file || busy} pressed={rate === r} onClick={() => void run(r)}>{fmtRate(r)}</Btn>)}
+        <Btn disabled={rate === null} onClick={stop}>Arrêter</Btn>
       </div>
       <Log lines={lines} />
     </TestCard>

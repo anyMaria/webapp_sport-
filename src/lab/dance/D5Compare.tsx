@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Btn, Log, TestCard, useLog } from '../ui'
+import { takeOver } from './exclusive'
 import { useFollow } from './useFollow'
 import { fmtRate, RATES, safeDuration, timedSeek } from './media'
 import s from '../lab.module.css'
@@ -14,6 +15,7 @@ export function D5Compare({ video, take }: { video: string | null; take: string 
 
   const start = (r: number) => {
     if (!teacher.current || !me.current) return
+    takeOver(stop)
     const takeSec = safeDuration(me.current)
     if (!takeSec) add("La prise n'annonce pas sa durée.")
     const loopSec = Math.max(2, Math.min(8, safeDuration(teacher.current) - 0.3, takeSec ? takeSec - 0.3 : 8))
@@ -26,6 +28,7 @@ export function D5Compare({ video, take }: { video: string | null; take: string 
   const jump = async () => {
     const v = me.current
     if (!v) return
+    takeOver(stop)
     stop()
     const d = safeDuration(v)
     add(`Durée annoncée : ${d ? `${d.toFixed(1)} s` : 'inconnue'}.`)

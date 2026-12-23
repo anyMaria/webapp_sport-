@@ -26,7 +26,7 @@ Restent interdits : télécharger depuis YouTube ou TikTok, masquer ou transform
 | Musique | Fichiers importés (`audio/*`, ou le son d'une vidéo). Pas d'API Spotify. | Le SDK Spotify n'a pas de réglage de vitesse, et ses règles interdisent de synchroniser un titre avec une vidéo. |
 | Vidéo | Fichiers seulement. Pas de lien YouTube dans cette version. | Pas de miroir possible sans transformer le lecteur. |
 | Découpage | À la main, avec la `Timeline` existante. Pas d'IA. | Peu fiable sur un plan fixe (voir `decisions.md`, phase 12). |
-| Vitesse | `playbackRate` avec `preservesPitch = true` sur les éléments média. | Natif. Un étirement en Web Audio seulement si D0 échoue. |
+| Vitesse | Vidéo et son de la vidéo : `playbackRate` avec `preservesPitch = true`. Musique importée : extrait étiré puis bouclé en Web Audio (`src/dance/stretch.ts`, `loopPlayer.ts`). | Les éléments média laissaient une pause à la reprise et un écart jusqu'à 541 ms (D0). |
 | Enregistrement | Caméra **sans micro** (`audio: false`). | Sur iOS, capter le micro baisse le volume des autres sons (bug WebKit 236219, encore ouvert). La musique est rejouée en phase à la relecture. |
 | Données Danse | Tables séparées, pas de nouveau champ dans `sources`. | Les vidéos de danse n'apparaissent pas dans l'accueil, la bibliothèque ou les séances d'étirements. |
 | Temps de référence | Tout (parties, repères, prises) est exprimé en secondes de la **vidéo du professeur**. | Un seul repère de temps : on relie musique, prise et marque sans ambiguïté. |
@@ -112,7 +112,7 @@ La sauvegarde JSON (`src/data/backup.ts`) inclut ces tables, en listes facultati
 - « Enchaîner » : 1, puis 1 + 2, puis 1 + 2 + 3. Passage au palier suivant par un bouton « C'est bon ».
 - Son : vidéo, ma musique, muet (Spotify en fond).
 - Écran allumé : `useWakeLock`. Raccourcis clavier (ordinateur, télécommande Bluetooth) : espace, flèches, `m` pour le miroir.
-- Miroir : `transform: scaleX(-1)` sur l'élément vidéo seulement, jamais sur les textes ni les commandes.
+- Miroir : `transform: scaleX(-1)` sur l'élément vidéo seulement, sans les commandes natives du lecteur, jamais sur les textes ni les commandes. Miroir et vitesse se règlent ensemble, pendant la lecture (demande de l'utilisatrice).
 
 ## 5. Code : quoi réutiliser, quoi extraire
 
@@ -135,9 +135,10 @@ Nouveaux dossiers : `src/dance/` (types, temps, moteur, écrans) et `src/sync/` 
 
 `src/dance/usePlaybackPair.ts` : la musique mène, la vidéo muette suit. Un saut dans la musique s'entend, une petite correction de l'image se voit à peine.
 
-- À chaque départ de boucle : placer les deux, attendre les deux `seeked`, puis lancer les deux.
-- Pendant la lecture, mesurer l'écart toutes les 250 ms. Au-delà de 80 ms, recaler la vidéo. Le seuil est une constante, à ajuster avec les mesures de D0.
-- Les deux éléments démarrent dans le même geste de l'utilisatrice, sinon Safari refuse le son.
+- La musique boucle seule dans le moteur audio. Son horloge donne la position de référence.
+- Toutes les 100 ms, la vidéo corrige son écart par un léger changement de vitesse (15 % au plus). Au-delà de 250 ms, elle saute, en visant un peu plus loin selon le temps que prennent ses sauts (`src/dance/follow.ts`).
+- L'audio est débloqué dans le geste de l'utilisatrice, sinon Safari le refuse.
+- Un extrait de musique se décode d'un bloc : 60 Mo au plus par fichier.
 
 ## 6. Synchronisation
 

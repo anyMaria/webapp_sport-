@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Btn, Log, TestCard, useLog } from '../ui'
+import { takeOver } from './exclusive'
 import { applyRate, errText, fmtRate, RATES } from './media'
 import s from '../lab.module.css'
 
@@ -12,6 +13,7 @@ export function D1Slow({ url }: { url: string | null }) {
   const play = (r: number) => {
     const v = video.current
     if (!v) return
+    takeOver(() => { v.pause(); setRate(null) })
     const known = applyRate(v, r)
     setRate(r)
     v.play().then(
@@ -23,7 +25,7 @@ export function D1Slow({ url }: { url: string | null }) {
   return (
     <TestCard
       id="d1" num={1} title="Vidéo au ralenti avec le son"
-      how="Lance la vidéo à 0,5x, puis 0,75x, puis 1x, en écoutant le son. Essaie aussi le miroir."
+      how="Lance la vidéo à 0,5x, puis 0,75x, puis 1x, en écoutant le son. Active le miroir pendant la lecture : la vitesse doit rester la même."
       passIf="La voix et la musique ralentissent sans devenir graves, et le son reste agréable."
       planB="Couper le son sous 0,75x, ou utiliser une autre méthode de ralenti."
       hint="Le son est-il déformé, haché, trop grave ? À quelle vitesse ?"

@@ -58,12 +58,20 @@
 .musicOn { position: absolute; top: 0; bottom: 0; background: rgb(111 224 204 / 0.4); box-shadow: inset 0 0 0 2px var(--effort); }
 .musicHead { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: var(--text); }
 .musicParts { display: flex; flex-wrap: wrap; gap: 8px; }
-.matchView { position: relative; height: clamp(180px, 34vh, 360px); border-radius: var(--radius-s); overflow: hidden; background: var(--bg-deep); }
-.matchView video { width: 100%; height: 100%; object-fit: contain; }
-.matchWave { width: 100%; height: 100%; color: var(--text-muted); }
-.matchButtons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.matchButtons button { padding: 0 4px; gap: 4px; white-space: nowrap; }
-.matchButtons svg { flex-shrink: 0; }
+.match { max-width: 1180px; margin: 0 auto; min-height: 100dvh; padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 14px; }
+.matchHead { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.matchHead h1 { font-size: 26px; line-height: 1.15; }
+.matchStage { position: relative; height: clamp(180px, 36dvh, 420px); border-radius: var(--radius-m); overflow: hidden; background: var(--bg-deep); }
+.matchStage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.lanes { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.laneBox { position: relative; }
+.laneName { position: absolute; right: 8px; bottom: 8px; max-width: 45%; padding: 2px 8px; border-radius: 8px; background: var(--bg-deep); font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.lane { --track-bg: #1d3b35; display: block; width: 100%; height: 84px; border-radius: 10px; background: var(--bg-deep); touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.lane:active { cursor: grabbing; }
+.laneHead { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--transition); pointer-events: none; }
+.matchBar { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.matchClock { min-width: 72px; font-family: var(--font-title); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.matchTools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px 24px; align-items: start; }
 
 @media (max-width: 900px) {
   .cols { grid-template-columns: 1fr; }

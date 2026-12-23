@@ -110,7 +110,7 @@ export function ChoreoScreen() {
                     ) : (
                       <div className={s.actions}>
                         <Button variant={n ? 'secondary' : 'primary'} onClick={() => nav(`/danse/decoupage/${v.id}`)}><Scissors size={18} aria-hidden="true" />{n ? 'Revoir les coupes' : 'Découper'}</Button>
-                        {tracks.length > 0 && <Button onClick={() => nav(`/danse/caler/${v.id}`)}><Music size={18} aria-hidden="true" />{v.trackId ? 'Revoir le calage' : 'Caler ma musique'}</Button>}
+                        {v.trackId && <Button onClick={() => nav(`/danse/caler/${v.id}`)}><Music size={18} aria-hidden="true" />Revoir le calage</Button>}
                         <IconButton label={`Supprimer la vidéo ${v.title}`} onClick={() => setConfirm(v)}><Trash2 size={20} aria-hidden="true" /></IconButton>
                       </div>
                     )}
@@ -137,12 +137,13 @@ export function ChoreoScreen() {
           <div className={c.list}>
             {tracks.map((t) => {
               const n = clips.filter((x) => x.trackId === t.id).length
+              const matched = videos.find((v) => v.trackId === t.id && v.musicOffsetSec !== undefined)
               return (
                 <div key={t.id} className={c.video}>
                   <div className={c.videoBody}>
                     <strong>{t.title}</strong>
                     <Waveform peaks={t.peaks} className={c.miniWave} />
-                    <span className={c.meta}>{formatTime(t.durationSec)} · {n ? `${n} partie${n > 1 ? 's' : ''}` : 'pas encore découpée'}</span>
+                    <span className={c.meta}>{formatTime(t.durationSec)} · {matched ? 'calée sur la vidéo : mêmes parties' : n ? `${n} partie${n > 1 ? 's' : ''}` : videos.length ? 'pas encore calée sur la vidéo' : 'pas encore découpée'}</span>
                     {dropTrack?.id === t.id ? (
                       <div role="alertdialog" aria-label="Supprimer la musique" className={c.list}>
                         <p className={s.msg}>Supprimer cette musique et son découpage ?</p>
@@ -154,6 +155,7 @@ export function ChoreoScreen() {
                     ) : (
                       <div className={s.actions}>
                         <Button variant="primary" onClick={() => nav(`/danse/ecouter/${t.id}`)}><Play size={18} aria-hidden="true" />Musique seule</Button>
+                        {!matched && videos[0] && <Button onClick={() => nav(`/danse/caler/${videos[0]!.id}`)}><Music size={18} aria-hidden="true" />Caler sur la vidéo</Button>}
                         <Button onClick={() => nav(`/danse/musique/${t.id}`)}><Scissors size={18} aria-hidden="true" />{n ? 'Revoir les coupes' : 'Découper'}</Button>
                         <IconButton label={`Supprimer la musique ${t.title}`} onClick={() => setDropTrack(t)}><Trash2 size={20} aria-hidden="true" /></IconButton>
                       </div>

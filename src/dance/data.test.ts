@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppDB } from '../data/db'
 import { exportBackup, parseBackup, restoreBackup } from '../data/backup'
 import { renumber, splitAt, wholeVideo } from '../import/segments'
-import { clipsOf, createChoreo, deleteChoreo, deleteTrack, saveCuts, saveTrackCuts, sortParts } from './data'
+import { clipsOf, createChoreo, deleteChoreo, deleteTrack, partsOnTrack, saveCuts, saveTrackCuts, sortParts } from './data'
 import type { DanceVideo, Track } from './types'
 
 const removed: string[] = []
@@ -114,5 +114,19 @@ describe('données Danse', () => {
     await restoreBackup(d, parseBackup(JSON.stringify(old)))
     expect([await d.choreos.count(), await d.danceParts.count()]).toEqual([1, 3])
     expect((await d.thumbs.toArray()).map((t) => t.id)).toEqual(['t-v1'])
+  })
+})
+
+describe('parties réutilisées pour la musique', () => {
+  const track: Track = { id: 't1', choreoId: 'c', title: 'Chanson', durationSec: 30, opfsPath: 't1.mp3', sizeBytes: 1, mime: 'audio/mpeg', peaks: [], createdAt: '2026-12-01' }
+  it('décale les parties de la vidéo et les garde dans la chanson', async () => {
+    const d = fresh()
+    const { v } = await filled(d)
+    const parts = await d.danceParts.toArray()
+    expect(partsOnTrack(track, [v], parts)).toEqual([])
+    const got = partsOnTrack(track, [{ ...v, trackId: 't1', musicOffsetSec: -5 }], parts)
+    expect(got.map((p) => [p.name, p.startSec, p.endSec])).toEqual([['Partie 1', 0, 5], ['Partie 2', 5, 20], ['Partie 3', 20, 30]])
+    // Passage hors de la chanson : retiré.
+    expect(partsOnTrack(track, [{ ...v, trackId: 't1', musicOffsetSec: 20 }], parts)).toHaveLength(1)
   })
 })

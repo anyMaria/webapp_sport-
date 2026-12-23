@@ -96,6 +96,17 @@ export function clipsOf(track: Track, clips: MusicClip[]): MusicClip[] {
   return mine.length ? mine : [{ id: track.id, choreoId: track.choreoId, trackId: track.id, name: 'Chanson entière', startSec: 0, endSec: track.durationSec }]
 }
 
+/** Parties de la vidéo calée sur cette musique, en temps de la chanson : rien à découper deux fois. */
+export function partsOnTrack(track: Track, videos: DanceVideo[], parts: DancePart[]): (Pick<DancePart, 'id' | 'name' | 'startSec' | 'endSec'> & { videoId: string })[] {
+  const video = videos.find((v) => v.trackId === track.id && v.musicOffsetSec !== undefined && parts.some((p) => p.videoId === v.id))
+  if (!video) return []
+  return parts
+    .filter((p) => p.videoId === video.id)
+    .sort((a, b) => a.order - b.order)
+    .map((p) => ({ id: p.id, name: p.name, videoId: track.id, startSec: Math.max(0, p.startSec + video.musicOffsetSec!), endSec: Math.min(track.durationSec, p.endSec + video.musicOffsetSec!) }))
+    .filter((p) => p.endSec - p.startSec >= 1)
+}
+
 /** Supprime une musique et ses extraits ; les vidéos calées dessus retrouvent leur propre son. */
 export async function deleteTrack(id: string, d: AppDB = appDb): Promise<void> {
   const track = await d.tracks.get(id)

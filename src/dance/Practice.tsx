@@ -12,7 +12,7 @@ import { Stepper } from '../ui/Stepper'
 import { Switch } from '../ui/Switch'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { Waveform } from '../import/Waveform'
-import { clipsOf, sortParts } from './data'
+import { clipsOf, partsOnTrack, sortParts } from './data'
 import { PracticeVideo } from './PracticeVideo'
 import { activeParts, canNext, canPrev, canStep, fromOffset, GAPS, initPractice, loopsToClimb, practice, RATES, rangesOf, toOffset, totalSec, type PracticePart, type Range } from './practice'
 import type { DanceVideo, Track } from './types'
@@ -48,19 +48,31 @@ export function Practice() {
 /** Musique seule : répéter une ou plusieurs parties de la chanson, sans image. */
 export function Listen() {
   const { trackId = '' } = useParams()
+  const [wanted, setCuts] = useState<Cuts>('video')
   const data = useLiveQuery(async () => {
     const [track, clips, settings] = await Promise.all([db.tracks.get(trackId), db.musicClips.where('trackId').equals(trackId).toArray(), loadSettings()])
-    return { track, parts: track ? clipsOf(track, clips).map((x) => ({ ...x, videoId: trackId })) : [], volume: settings.beepVolume }
+    if (!track) return { track, fromVideo: [], own: [], cut: false, volume: 0 }
+    const [videos, parts] = await Promise.all([db.danceVideos.where('choreoId').equals(track.choreoId).toArray(), db.danceParts.where('choreoId').equals(track.choreoId).toArray()])
+    return { track, fromVideo: partsOnTrack(track, videos, parts), own: clipsOf(track, clips).map((x) => ({ ...x, videoId: trackId })), cut: clips.length > 0, volume: settings.beepVolume }
   }, [trackId])
   if (!data) return null
   if (!data.track) return <Screen title="Musique introuvable" back="/danse" backLabel="Retour à mes chorés"><p className={s.empty}>Cette musique n'est plus sur cet appareil.</p></Screen>
-  return <Player key={trackId} choreoId={data.track.choreoId} videos={NO_VIDEO} tracks={[data.track]} parts={data.parts} partId={null} volume={data.volume} only={data.track} />
+  // Chanson calée sur une vidéo déjà découpée : les mêmes parties servent. Son propre découpage reste disponible.
+  const cuts: Cuts = data.fromVideo.length ? wanted : 'music'
+  return (
+    <Player
+      key={cuts} choreoId={data.track.choreoId} videos={NO_VIDEO} tracks={[data.track]} parts={cuts === 'video' ? data.fromVideo : data.own} partId={null} volume={data.volume} only={data.track}
+      cuts={data.fromVideo.length && data.cut ? { value: cuts, onChange: setCuts } : undefined}
+    />
+  )
 }
 
+type Cuts = 'video' | 'music'
+interface CutsChoice { value: Cuts; onChange: (c: Cuts) => void }
 type Sound = 'video' | 'music' | 'off'
 const NO_VIDEO: DanceVideo[] = []
 
-function Player({ choreoId, videos, tracks, parts, partId, volume, only }: { choreoId: string; videos: DanceVideo[]; tracks: Track[]; parts: PracticePart[]; partId: string | null; volume: number; only?: Track }) {
+function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts }: { choreoId: string; videos: DanceVideo[]; tracks: Track[]; parts: PracticePart[]; partId: string | null; volume: number; only?: Track; cuts?: CutsChoice }) {
   const nav = useNavigate()
   const [st, send] = useReducer(practice, undefined, () => initPractice(parts, partId, only ? 'music' : 'video'))
   const [wanted, setWanted] = useState<Sound>('music')
@@ -184,7 +196,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only }: { cho
           follow={withMusic ? music.position : undefined}
           onLoopEnd={() => send({ type: 'LOOP_END' })} onStopped={() => send({ type: 'PAUSE' })}
         />}
-        {noImage && track && <MusicStage track={track} ranges={musicRanges} offset={offset} parts={only ? st.parts : null} picked={st.picked ?? []} onPick={(ids) => send({ type: 'PICK', ids })} />}
+        {noImage && track && <MusicStage track={track} ranges={musicRanges} offset={offset} parts={only ? st.parts : null} picked={st.picked ?? []} cuts={cuts} onPick={(ids) => send({ type: 'PICK', ids })} />}
         {status === 'gap' && <div className={c.countdown}><strong>{left}</strong><span>{title}</span></div>}
       </div>
 
@@ -276,7 +288,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only }: { cho
               <button type="button" className={c.pick} onClick={() => nudge(0.2)}>Plus tôt · 0,2 s</button>
               <button type="button" className={c.pick} onClick={() => nudge(-0.2)}>Plus tard · 0,2 s</button>
             </div>
-            <Button onClick={() => nav(`/danse/caler/${video.id}`)}>Refaire le calage</Button>
+            <Button onClick={() => nav(`/danse/caler/${video.id}`)}>Glisser la chanson</Button>
           </div>
         )}
       </div>
@@ -285,7 +297,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only }: { cho
 }
 
 /** À la place de l'image : la chanson, le passage joué, et, en musique seule, le choix des parties. */
-function MusicStage({ track, ranges, offset, parts, picked, onPick }: { track: Track; ranges: Range[]; offset: number; parts: PracticePart[] | null; picked: string[]; onPick: (ids: string[]) => void }) {
+function MusicStage({ track, ranges, offset, parts, picked, cuts, onPick }: { track: Track; ranges: Range[]; offset: number; parts: PracticePart[] | null; picked: string[]; cuts?: CutsChoice; onPick: (ids: string[]) => void }) {
   const pct = (t: number) => `${(Math.min(track.durationSec, Math.max(0, t)) / track.durationSec) * 100}%`
   const all = parts?.every((p) => picked.includes(p.id))
   return (
@@ -296,6 +308,12 @@ function MusicStage({ track, ranges, offset, parts, picked, onPick }: { track: T
         {ranges.map((r) => <span key={r.startSec} className={c.musicOn} style={{ left: pct(r.startSec), width: `calc(${pct(r.endSec)} - ${pct(r.startSec)})` }} />)}
         <span className={c.musicHead} style={{ left: pct(fromOffset(ranges, offset).t) }} />
       </div>
+      {cuts && (
+        <div className={s.actions} role="group" aria-label="Découpage">
+          <button type="button" className={[c.pick, c.wide, cuts.value === 'video' ? c.pickOn : ''].join(' ')} aria-pressed={cuts.value === 'video'} onClick={() => cuts.onChange('video')}>Parties de la vidéo</button>
+          <button type="button" className={[c.pick, c.wide, cuts.value === 'music' ? c.pickOn : ''].join(' ')} aria-pressed={cuts.value === 'music'} onClick={() => cuts.onChange('music')}>Parties de la chanson</button>
+        </div>
+      )}
       {parts && parts.length > 1 && (
         <>
           <p className={s.empty}>Touche les parties à jouer en boucle.</p>

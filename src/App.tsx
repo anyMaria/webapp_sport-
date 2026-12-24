@@ -18,6 +18,7 @@ import { DanceSplit } from './dance/DanceSplit'
 import { MusicSplit } from './dance/MusicSplit'
 import { MusicMatch } from './dance/MusicMatch'
 import { Compare } from './dance/Compare'
+import { AddTube, TubePractice } from './dance/Tube'
 import { DanceWorkout } from './dance/Workout'
 import { Film } from './dance/Film'
 import { Listen, Practice } from './dance/Practice'
@@ -44,6 +45,8 @@ export function App() {
         <Route path="/danse/decoupage/:videoId" element={<DanceSplit />} />
         <Route path="/danse/musique/:trackId" element={<MusicSplit />} />
         <Route path="/danse/ecouter/:trackId" element={<Listen />} />
+        <Route path="/danse/youtube/:choreoId" element={<AddTube />} />
+        <Route path="/danse/youtube/:choreoId/:songId" element={<TubePractice />} />
         <Route path="/danse/caler/:videoId" element={<MusicMatch />} />
         <Route path="/danse/repeter/:choreoId" element={<Practice />} />
         <Route path="/danse/filmer/:choreoId" element={<Film />} />

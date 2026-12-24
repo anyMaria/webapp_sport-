@@ -97,7 +97,7 @@ export function DanceWorkout() {
   if (!inside || !reached) return null
   const close = () => useDanceClock.setState({ reached: false })
   return (
-    <div className={c.reached} role="status">
+    <div className={[c.reached, /^\/danse\/youtube\//.test(pathname) ? c.reachedAside : ''].join(' ')} role="status">
       <span className={c.partText}><strong>{GOAL_MIN} minutes de danse</strong><span className={c.meta}>Ta séance est faite, elle compte dans ta semaine.</span></span>
       <PouchButton onOpened={close} />
       <IconButton label="Fermer" onClick={close}><X size={20} aria-hidden="true" /></IconButton>

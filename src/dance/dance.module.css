@@ -136,6 +136,9 @@
 .countOne { background: var(--effort); color: var(--on-accent); }
 .tap { min-height: 112px; border: none; border-radius: var(--radius-m); background: var(--effort); color: var(--on-accent); font-family: var(--font-title); font-size: 32px; font-weight: 700; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 
+/* Musique : les deux touches du passage à garder. */
+.two .crop { min-height: 68px; padding: 0 10px; font-size: 17px; }
+
 /* Musique seule */
 .music { position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 24px; background: var(--bg-deep); }
 .music > :first-child { margin-top: auto; }
@@ -165,7 +168,8 @@
   .cols { grid-template-columns: 1fr; }
   /* Découper en portrait : le bouton reste sous le pouce, la vidéo et la frise restent visibles. */
   main.splitPage { padding-bottom: 104px; }
-  button.cutFloat { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 0 0 8px var(--bg); }
+  button.cutFloat, .cropFloat { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 0 0 8px var(--bg); }
+  .cropFloat { background: var(--bg); }
 }
 @media (max-width: 500px) {
   .fullRow { justify-content: center; }

@@ -78,12 +78,16 @@ export function ChoreoScreen() {
   const addTracks = async (files: FileList | null) => {
     if (!files?.length) return
     setMusicErrors([])
-    for (const file of Array.from(files)) {
+    const added: string[] = []
+    const list = Array.from(files)
+    for (const file of list) {
       setMusicBusy(file.name)
-      try { await importTrack(choreoId, file) } catch (e) { setMusicErrors((x) => [...x, `${file.name} : ${(e as Error).message}`]) }
+      try { added.push((await importTrack(choreoId, file)).id) } catch (e) { setMusicErrors((x) => [...x, `${file.name} : ${(e as Error).message}`]) }
     }
     setMusicBusy(null)
     if (musicInput.current) musicInput.current.value = ''
+    // Une chanson ajoutée : on choisit tout de suite le passage à garder.
+    if (added.length === 1 && list.length === 1) nav(`/danse/musique/${added[0]}`)
   }
   const practiceUrl = (partId?: string) => `/danse/repeter/${choreoId}${partId ? `?part=${encodeURIComponent(partId)}` : ''}`
   const saveField = (field: 'title' | 'teacher', value: string) => {
@@ -179,6 +183,7 @@ export function ChoreoScreen() {
         {tracks[0]
           ? <Tile icon={<Music size={30} aria-hidden="true" />} title="Musique seule" text="Sans regarder la vidéo" onClick={() => nav(`/danse/ecouter/${tracks[0]!.id}`)} />
           : <Tile icon={<Music size={30} aria-hidden="true" />} title="Ajouter ma musique" text="Un fichier MP3 ou M4A" disabled={!!musicBusy} onClick={() => musicInput.current?.click()} />}
+        {tracks.length > 0 && <Tile icon={<Scissors size={30} aria-hidden="true" />} title="Couper la chanson" text="Garder un passage" onClick={() => nav(`/danse/musique/${tracks[tracks.length - 1]!.id}`)} />}
         {videos.length > 0 && <Tile icon={<Camera size={30} aria-hidden="true" />} title="Me filmer" text="Puis comparer avec le prof" onClick={() => nav(`/danse/filmer/${choreoId}`)} />}
       </div>
       {!canStore && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{NO_STORAGE}</p>}

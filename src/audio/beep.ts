@@ -10,12 +10,12 @@ export async function unlockAudio(): Promise<void> {
   await ctx.resume()
 }
 
-/** Règle la session audio d'iOS : « ambient » laisse Spotify jouer, « playback » prend la main (son de la vidéo). */
-export function setAudioSession(mode: AudioMode): void {
+/** Règle la session audio d'iOS : « ambient » laisse Spotify jouer, « playback » prend la main (son de la vidéo). « auto » rend le choix à Safari. À régler avant `unlockAudio` : c'est le réglage du moment qui coupe Spotify, ou non. */
+export function setAudioSession(mode: AudioMode | 'auto'): void {
   const api = (navigator as AudioSessionNav).audioSession
   if (!api) return
   try {
-    api.type = mode === 'video' ? 'playback' : 'ambient'
+    api.type = mode === 'auto' ? 'auto' : mode === 'video' ? 'playback' : 'ambient'
   } catch {
     /* non géré par cette version de Safari */
   }

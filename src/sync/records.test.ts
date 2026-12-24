@@ -44,17 +44,17 @@ describe('synchronisation de deux appareils', () => {
   it('la première activation ajoute, et les réglages en ligne l’emportent', async () => {
     const w = new World()
     const [a, b] = [w.device(), w.device()]
-    await a.settings.put({ id: 'main', userName: 'Ana', voiceName: 'Thomas' } as never)
+    await a.settings.put({ id: 'main', userName: 'Ana', voiceName: 'Thomas', audioMode: 'video' } as never)
     await a.danceParts.put(part('1'))
-    await b.settings.put({ id: 'main', userName: '', voiceName: 'Amélie' } as never)
+    await b.settings.put({ id: 'main', userName: '', voiceName: 'Amélie', audioMode: 'music' } as never)
     await b.danceParts.put(part('2'))
     await w.sync(a)
     await w.sync(b)
     await w.sync(a)
     expect(await a.danceParts.count()).toBe(2)
     expect(await b.danceParts.count()).toBe(2)
-    // La voix dépend de l'appareil : chacun garde la sienne.
-    expect(await b.settings.get('main')).toMatchObject({ userName: 'Ana', voiceName: 'Amélie' })
+    // La voix et le son des séances dépendent de l'appareil : chacun garde les siens.
+    expect(await b.settings.get('main')).toMatchObject({ userName: 'Ana', voiceName: 'Amélie', audioMode: 'music' })
     expect(JSON.stringify(w.online)).not.toContain('Thomas')
   })
 

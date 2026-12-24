@@ -19,6 +19,9 @@ export const CUE_MAX = 80
 const round = (n: number) => Math.round(n * 100) / 100
 /** Début des noms par défaut : « Exercice 1 ». La section Danse passe « Partie ». */
 export const DEFAULT_PREFIX = 'Exercice'
+export const BEFORE = 'Avant'
+export const AFTER = 'Après'
+const UNCOUNTED = ['Pause', BEFORE, AFTER]
 let counter = 0
 export const segId = () => `seg-${Date.now().toString(36)}-${counter++}`
 
@@ -138,12 +141,12 @@ export const isDefaultName = (name: string, prefix = DEFAULT_PREFIX) => {
 
 /**
  * Après une coupe ou une fusion, les noms laissés par défaut (« Exercice N ») suivent l'ordre ; les noms saisis ne bougent pas.
- * Les « Pause » ne comptent pas : Exercice 1, Pause, Exercice 2.
+ * Les « Pause » ne comptent pas : Exercice 1, Pause, Exercice 2. Ni ce qui dépasse du passage gardé d'une chanson.
  */
 export function renumber(segs: Segment[], prefix = DEFAULT_PREFIX): Segment[] {
   let n = 0
   return segs.map((s) => {
-    if (s.name.trim() === 'Pause') return s
+    if (UNCOUNTED.includes(s.name.trim())) return s
     const name = defaultName(n++, prefix)
     return isDefaultName(s.name, prefix) && s.name !== name ? { ...s, name } : s
   })

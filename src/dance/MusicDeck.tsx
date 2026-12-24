@@ -1,14 +1,14 @@
 import { useMemo, type ReactNode } from 'react'
 import { ChevronLeft, Pause, Play, RotateCcw, Scissors, SkipBack, SkipForward } from 'lucide-react'
-import { formatTime } from '../import/segments'
 import { Thumb } from '../library/Thumb'
 import { Button, IconButton } from '../ui/Button'
-import { barsOf, songBars } from './bars'
+import { songBars } from './bars'
 import { More } from '../ui/More'
 import { songName } from './names'
 import type { PracticePart, Range } from './practice'
 import { Speeds } from './Speeds'
 import type { Track } from './types'
+import { Trim, type Crop } from './Trim'
 import { WorkoutChip } from './Workout'
 import s from '../app/app.module.css'
 import ui from '../ui/ui.module.css'
@@ -16,7 +16,6 @@ import c from './deck.module.css'
 import d from './dance.module.css'
 
 const RING = 132
-const WAVE = 84
 
 /** Rayons de l'onde autour de la pochette, de l'intérieur vers l'extérieur. */
 function rays(bars: number[], keep: (i: number) => boolean): string {
@@ -28,8 +27,8 @@ function rays(bars: number[], keep: (i: number) => boolean): string {
   }).join('')
 }
 
-/** Le lecteur de musique : la chanson entière en rond autour de la pochette, le passage joué en dessous. */
-export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, ranges, at, offset, total, playing, ready, message, rate, overlay, settings, choreoId, choice, onSong, onBack, onToggle, onRestart, onSeek, onPrev, onNext, onPick, onRate, onCut }: {
+/** Le lecteur de musique : on y écoute la chanson, et on y garde le passage qu'on danse. */
+export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, ranges, kept, at, playing, ready, message, rate, overlay, settings, choreoId, choice, onSong, onBack, onToggle, onRestart, onSeek, onPrev, onNext, onPick, onRate, onCrop, onWhole, onParts }: {
   track: Track
   songs: Track[]
   coverId?: string
@@ -38,10 +37,10 @@ export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, 
   parts: PracticePart[]
   picked: string[]
   ranges: Range[]
+  /** Passage gardé dans la chanson. */
+  kept: Range
   /** Où on en est dans la chanson entière, en secondes. */
   at: number
-  offset: number
-  total: number
   playing: boolean
   ready: boolean
   message?: ReactNode
@@ -55,20 +54,20 @@ export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, 
   onBack: () => void
   onToggle: () => void
   onRestart: () => void
-  onSeek: (offset: number) => void
+  onSeek: (t: number) => void
   onPrev?: () => void
   onNext?: () => void
   onPick: (ids: string[]) => void
   onRate: (rate: number) => void
-  onCut: () => void
+  onCrop: Crop
+  onWhole: () => void
+  onParts: () => void
 }) {
   const ring = useMemo(() => songBars(track.peaks, RING), [track.peaks])
-  const wave = useMemo(() => barsOf(track.peaks, track.durationSec, ranges, WAVE), [track, ranges])
   const inLoop = (i: number) => { const t = ((i + 0.5) / RING) * track.durationSec; return ranges.some((r) => t >= r.startSec && t < r.endSec) }
   const head = Math.floor((at / track.durationSec) * RING)
   const all = parts.every((p) => picked.includes(p.id))
   const pick = (on: boolean) => [d.pick, on ? d.pickOn : ''].join(' ')
-  const played = total ? (offset / total) * WAVE : 0
 
   return (
     <main className={c.deck}>
@@ -99,16 +98,10 @@ export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, 
       <div className={c.side}>
         <div>
           <h1 className={c.title}>{songName(track)}</h1>
-          <p className={s.sub}>{title === songName(track) ? 'Toute la chanson' : title} · {loops} boucle{loops > 1 ? 's' : ''}</p>
+          <p className={s.sub}>{title} · {loops} boucle{loops > 1 ? 's' : ''}</p>
         </div>
 
-        <div>
-          <div className={c.wave}>
-            {wave.map((h, i) => <span key={i} className={i < played ? c.barOn : ''} style={{ height: `${Math.round(8 + h * 92)}%` }} />)}
-            <input type="range" min={0} max={total} step={0.05} value={Math.min(offset, total)} aria-label="Position dans l'extrait" aria-valuetext={formatTime(offset)} onChange={(e) => onSeek(Number(e.target.value))} />
-          </div>
-          <div className={c.times}><span>{formatTime(offset)}</span><span>{formatTime(total)}</span></div>
-        </div>
+        <Trim key={track.id} track={track} kept={kept} ranges={ranges} at={at} onSeek={onSeek} onCrop={onCrop} onWhole={onWhole} />
 
         <div className={c.transport} role="group" aria-label="Lecture">
           <IconButton label="Recommencer" onClick={onRestart}><RotateCcw size={22} aria-hidden="true" /></IconButton>
@@ -133,11 +126,9 @@ export function MusicDeck({ track, songs, coverId, title, loops, parts, picked, 
           </div>
         )}
 
-        <Button onClick={onCut}><Scissors size={20} aria-hidden="true" />Couper la chanson</Button>
-
         <Speeds rate={rate} onRate={onRate} />
 
-        <More>{settings}</More>
+        <More>{settings}<Button onClick={onParts}><Scissors size={20} aria-hidden="true" />{parts.length > 1 ? 'Changer les parties' : 'Faire plusieurs parties'}</Button></More>
       </div>
     </main>
   )

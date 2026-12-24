@@ -56,6 +56,17 @@ describe('répétition', () => {
     expect(initPractice(parts, 'disparue').index).toBe(0)
   })
 
+  it('recouper la chanson pendant l’écoute garde le choix en cours et repart sur le nouveau passage', () => {
+    const s = run(initPractice(parts.slice(0, 1), null, 'music'), start)
+    const cut = [{ ...parts[0]!, startSec: 2 }]
+    const next = practice(s, { type: 'SET_PARTS', parts: cut })
+    expect(next).toMatchObject({ status: 'playing', picked: [parts[0]!.id], run: s.run + 1 })
+    expect(rangesOf(next)).toEqual([{ startSec: 2, endSec: parts[0]!.endSec }])
+    expect(practice(next, { type: 'SET_PARTS', parts: [...cut] })).toBe(next)
+    // La partie choisie a disparu : la première prend sa place.
+    expect(practice(run(initPractice(parts, 'c', 'music')), { type: 'SET_PARTS', parts: parts.slice(0, 2) }).picked).toEqual([parts[0]!.id])
+  })
+
   it('changer de partie : s’arrête aux extrémités, continue si on répétait', () => {
     expect(run(initPractice(parts), { type: 'PREV_PART' }).index).toBe(0)
     expect(run(initPractice(parts, 'd'), { type: 'NEXT_PART' }).index).toBe(3)

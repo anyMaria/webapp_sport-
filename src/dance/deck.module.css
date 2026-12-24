@@ -21,12 +21,39 @@
 
 .side { align-self: center; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .title { font-size: 34px; line-height: 1.1; overflow-wrap: anywhere; }
-.wave { position: relative; height: 72px; display: flex; align-items: center; gap: 2px; border-radius: 10px; }
-.wave span { flex: 1; min-width: 0; border-radius: 3px; background: var(--border); }
-.wave .barOn { background: var(--effort); }
-.wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.trim { display: flex; flex-direction: column; gap: 12px; }
+/* La marge laisse la place des poignées quand elles sont au bord. */
+.wave { padding: 0 30px; }
+.line { position: relative; height: 84px; display: flex; align-items: center; gap: 1px; }
+.line > span { flex: 1; min-width: 0; border-radius: 3px; background: var(--border); }
+.line > .barIn { background: #47897d; }
+.line > .barOn { background: var(--effort); }
+.frame { position: absolute; top: 0; bottom: 0; border: solid var(--effort); border-width: 3px 0; pointer-events: none; }
+.head2 { position: absolute; top: 3px; bottom: 3px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text); pointer-events: none; }
+/* 52 px à toucher, 22 px à voir. La poignée est à l'extérieur du passage : même très court, on attrape la bonne. */
+.grip { position: absolute; top: 0; bottom: 0; width: 52px; cursor: ew-resize; touch-action: none; -webkit-user-select: none; user-select: none; }
+.gripStart { transform: translateX(-46px); }
+.gripEnd { transform: translateX(-6px); }
+.grip::before { content: ''; position: absolute; top: 0; bottom: 0; width: 22px; background: var(--effort); }
+.grip::after { content: ''; position: absolute; top: 50%; width: 3px; height: 26px; margin-top: -13px; border-radius: 2px; background: var(--on-accent); }
+.gripStart::before { right: 6px; border-radius: 10px 0 0 10px; }
+.gripStart::after { right: 15px; }
+.gripEnd::before { left: 6px; border-radius: 0 10px 10px 0; }
+.gripEnd::after { left: 15px; }
+.grip:focus-visible { outline: 3px solid var(--effort); outline-offset: 2px; border-radius: 10px; }
+.gripTime { position: absolute; bottom: calc(100% + 8px); padding: 6px 10px; border-radius: 10px; background: var(--effort); color: var(--on-accent); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.gripStart .gripTime { left: 0; }
+.gripEnd .gripTime { right: 0; }
+.edges, .fines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
+.edges button { padding: 0 8px; white-space: nowrap; }
+.fines > button { grid-column: 1 / -1; }
+.fine { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.fine button { width: var(--touch); flex-shrink: 0; padding: 0; font-size: 22px; }
+.fine > span { min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.fine b { font-size: 17px; color: var(--text); }
+.line input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .wave:focus-within:has(:focus-visible) { outline: 3px solid var(--effort); outline-offset: 4px; }
-.times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.times { display: flex; justify-content: space-between; margin: -6px 30px 0; font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .transport { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .play { width: 96px; height: 96px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: var(--effort); color: var(--on-accent); cursor: pointer; }
 .play:disabled { opacity: 0.45; }

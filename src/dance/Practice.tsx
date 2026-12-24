@@ -5,7 +5,7 @@ import { Camera, Check, ChevronLeft, EyeOff, Maximize2, Music, TrianglesCenterli
 import { Screen } from '../app/Screen'
 import { playBeep, setAudioSession, unlockAudio } from '../audio/beep'
 import { db, loadSettings } from '../data/db'
-import { formatTime } from '../import/segments'
+import { fillGaps, formatTime, keptSegments, wholeVideo, type Segment } from '../import/segments'
 import { useWakeLock } from '../player/useWakeLock'
 import { Button, IconButton } from '../ui/Button'
 import { Stepper } from '../ui/Stepper'
@@ -15,7 +15,9 @@ import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
 import { Waveform } from '../import/Waveform'
 import { CountsBox, useCounts } from './Counts'
-import { clipsOf, markPassed, partsOnTrack, sortParts } from './data'
+import { clipsOf, markPassed, partsOnTrack, saveTrackCuts, sortParts } from './data'
+import { cropAt, keptRange } from './crop'
+import type { Edge } from './Trim'
 import { onPausePlayers, useDancing } from './clock'
 import { FullBar, useFull } from './Full'
 import { MusicDeck } from './MusicDeck'
@@ -69,6 +71,8 @@ export function Practice() {
 export function Listen() {
   const { trackId = '' } = useParams()
   const [wanted, setCuts] = useState<Cuts | null>(null)
+  /** Coupes faites dans le lecteur : montrées tout de suite, enregistrées en même temps. */
+  const [made, setMade] = useState<{ trackId: string; segs: Segment[] } | null>(null)
   const data = useLiveQuery(async () => {
     const [track, clips, settings] = await Promise.all([db.tracks.get(trackId), db.musicClips.where('trackId').equals(trackId).toArray(), loadSettings()])
     if (!track) return { track, songs: [], coverId: undefined, matched: undefined, fromVideo: [], own: [], cut: false, volume: 0 }
@@ -77,24 +81,38 @@ export function Listen() {
   }, [trackId])
   if (!data) return null
   if (!data.track) return <Screen title="Musique introuvable" back="/danse" backLabel="Retour à mes chorés"><p className={s.empty}>Cette musique n'est plus sur cet appareil.</p></Screen>
+  const { track } = data
+  const segs = made?.trackId === trackId ? made.segs : track.draftSegs?.length ? fillGaps(track.draftSegs, track.durationSec) : wholeVideo(track.durationSec, 'Partie 1')
+  const own = made?.trackId === trackId ? keptSegments(segs).map((x) => ({ id: x.id, name: x.name, startSec: x.startSec, endSec: x.endSec, videoId: trackId })) : data.own
+  const kept = keptRange(segs) ?? { startSec: 0, endSec: track.durationSec }
+  const cut = data.cut || own.length > 1 || kept.startSec > 0 || kept.endSec < track.durationSec - 1
   // Chanson calée sur une vidéo découpée : les mêmes parties servent, sauf si elle a ses propres coupes.
-  const cuts: Cuts = data.fromVideo.length ? wanted ?? (data.cut ? 'music' : 'video') : 'music'
+  const cuts: Cuts = data.fromVideo.length ? wanted ?? (cut ? 'music' : 'video') : 'music'
+  const store = (next: Segment[]) => { setMade({ trackId, segs: next }); setCuts('music'); void saveTrackCuts(track, next) }
+  const trim: TrimProps = {
+    kept,
+    crop: (edge, t) => store(cropAt(segs, edge, t, track.durationSec)),
+    whole: () => store(cropAt(cropAt(segs, 'start', 0, track.durationSec), 'end', track.durationSec, track.durationSec)),
+  }
   return (
     <Player
-      key={`${trackId} ${cuts}`} choreoId={data.track.choreoId} videos={NO_VIDEO} tracks={data.songs} coverId={data.coverId} parts={cuts === 'video' ? data.fromVideo : data.own} partId={null} volume={data.volume} only={data.track} matched={data.matched}
-      cuts={data.fromVideo.length && data.cut ? { value: cuts, onChange: setCuts } : undefined}
+      key={trackId} trim={trim} choreoId={track.choreoId} videos={NO_VIDEO} tracks={data.songs} coverId={data.coverId} parts={cuts === 'video' ? data.fromVideo : own} partId={null} volume={data.volume} only={track} matched={data.matched}
+      cuts={data.fromVideo.length && cut ? { value: cuts, onChange: setCuts } : undefined}
     />
   )
 }
 
 type Cuts = 'video' | 'music'
 interface CutsChoice { value: Cuts; onChange: (c: Cuts) => void }
+interface TrimProps { kept: Range; crop: (edge: Edge, t: number) => void; whole: () => void }
 type Sound = 'video' | 'music' | 'off'
 const NO_VIDEO: DanceVideo[] = []
 
-function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, mark, matched, coverId }: { choreoId: string; videos: DanceVideo[]; tracks: Track[]; parts: PracticePart[]; partId: string | null; volume: number; only?: Track; cuts?: CutsChoice; mark?: Mark; matched?: DanceVideo; coverId?: string }) {
+function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, mark, matched, coverId, trim }: { choreoId: string; videos: DanceVideo[]; tracks: Track[]; parts: PracticePart[]; partId: string | null; volume: number; only?: Track; cuts?: CutsChoice; mark?: Mark; matched?: DanceVideo; coverId?: string; trim?: TrimProps }) {
   const nav = useNavigate()
   const [st, send] = useReducer(practice, undefined, () => { const init = initPractice(parts, partId, only ? 'music' : 'video'); return mark ? { ...init, rate: 0.5 } : init })
+  // Musique seule : le passage se recoupe pendant l'écoute.
+  useEffect(() => { if (only) send({ type: 'SET_PARTS', parts }) }, [only, parts])
   const [wanted, setWanted] = useState<Sound>('music')
   const [hidden, setHidden] = useState(false)
   const [counting, setCounting] = useState(true)
@@ -214,7 +232,7 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
   if (error) return <MissingFile path={video?.opfsPath} title="Vidéo introuvable" back={`/danse/${choreoId}`} backLabel="Retour à la choré">Le fichier de cette vidéo n'est plus sur cet appareil. Supprime la vidéo de la choré, puis ajoute-la de nouveau.</MissingFile>
 
   const playingParts = activeParts(st)
-  const title = only ? (playingParts.length === st.parts.length && playingParts.length > 1 ? songName(only) : playingParts.map((p) => p.name).join(' + ')) : playingParts.length > 1 ? `${playingParts[0]!.name} à ${part.name}` : part.name
+  const title = only ? (playingParts.length === st.parts.length && playingParts.length > 1 ? 'Toutes les parties' : playingParts.map((p) => p.name).join(' + ')) : playingParts.length > 1 ? `${playingParts[0]!.name} à ${part.name}` : part.name
   const climbLeft = loopsToClimb(st)
   /** Une vraie partie, qu'on peut marquer réussie : pas une vidéo entière ni une erreur à reprendre. */
   const cuttable = !mark && part.id !== part.videoId
@@ -246,10 +264,14 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
       </div>
     </>
   )
-  if (only && track) {
+  if (only && track && trim) {
+    const at = fromOffset(ranges, offset).t
+    const { kept } = trim
+    const whole = kept.startSec === 0 && kept.endSec >= track.durationSec - 0.05
+    const everything = playingParts.length === st.parts.length && cuts?.value !== 'video'
     return (
       <MusicDeck
-        track={track} songs={tracks} coverId={coverId} choreoId={choreoId} title={title} loops={st.loops} parts={st.parts} picked={st.picked ?? []} ranges={ranges} at={fromOffset(ranges, offset).t} offset={offset} total={total}
+        track={track} songs={tracks} coverId={coverId} choreoId={choreoId} title={!everything ? title : whole ? 'Toute la chanson' : `Passage de ${formatTime(kept.startSec)} à ${formatTime(kept.endSec)}`} loops={st.loops} parts={st.parts} picked={st.picked ?? []} ranges={ranges} kept={kept} at={at}
         playing={busy} ready={ready} rate={st.rate}
         message={!music.ready && <p role={music.error ? 'alert' : 'status'} className={[s.msg, music.error ? s.msgErr : ''].join(' ')}>{music.error ?? 'Préparation de la musique…'}</p>}
         overlay={status === 'gap' ? <strong className={k.beat}>{left}</strong> : count !== null && <strong className={k.beat} style={count === 1 ? { color: 'var(--effort)' } : undefined} aria-hidden="true">{count}</strong>}
@@ -268,9 +290,14 @@ function Player({ choreoId, videos, tracks, parts, partId, volume, only, cuts, m
             </div>
           )}
         </>}
-        onSong={(id) => nav(`/danse/ecouter/${id}`, { replace: true })} onBack={() => nav(`/danse/${choreoId}`)} onToggle={toggle} onRestart={restart} onSeek={seekTo}
+        onSong={(id) => nav(`/danse/ecouter/${id}`, { replace: true })} onBack={() => nav(`/danse/${choreoId}`)} onToggle={toggle} onRestart={restart} onSeek={(t) => seekTo(Math.min(toOffset(ranges, t), Math.max(0, total - 0.3)))}
         onPrev={canPrev(st) ? () => send({ type: 'PREV_PART' }) : undefined} onNext={canNext(st) ? () => send({ type: 'NEXT_PART' }) : undefined}
-        onCut={() => nav(`/danse/musique/${track.id}?lecteur=1`)}
+        onCrop={(edge, t, by) => {
+          // Fin déplacée à la poignée : on repart deux secondes avant, pour l'entendre. Sinon, du début du passage.
+          if (edge === 'end' && by === 'handle') music.startNext((t <= kept.endSec ? toOffset(ranges, t) : total + t - kept.endSec) - 2)
+          trim.crop(edge, t)
+        }}
+        onWhole={() => { music.startNext(at); trim.whole() }} onParts={() => nav(`/danse/musique/${track.id}`)}
         onPick={(ids) => send({ type: 'PICK', ids })} onRate={(r) => send({ type: 'SET_RATE', rate: r })}
       />
     )

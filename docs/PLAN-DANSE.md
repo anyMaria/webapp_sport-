@@ -24,7 +24,7 @@ Restent interdits : télécharger depuis YouTube ou TikTok, masquer ou transform
 | Sujet | Décision | Raison |
 |---|---|---|
 | Musique | Fichiers importés (`audio/*`, ou le son d'une vidéo). Pas d'API Spotify. | Le SDK Spotify n'a pas de réglage de vitesse, et ses règles interdisent de synchroniser un titre avec une vidéo. |
-| Vidéo | Fichiers seulement. Pas de lien YouTube pour la vidéo du prof. Une chanson peut venir d'un lien, jouée dans le lecteur YouTube (`src/dance/Tube.tsx`, 24/12/2026). | Pas de miroir possible sans transformer le lecteur. |
+| Vidéo | Fichiers seulement. Pas de lien YouTube dans cette version. | Pas de miroir possible sans transformer le lecteur. |
 | Découpage | À la main, avec la `Timeline` existante. Pas d'IA. | Peu fiable sur un plan fixe (voir `decisions.md`, phase 12). |
 | Vitesse | Vidéo et son de la vidéo : `playbackRate` avec `preservesPitch = true`. Musique importée : extrait étiré puis bouclé en Web Audio (`src/dance/stretch.ts`, `loopPlayer.ts`). | Les éléments média laissaient une pause à la reprise et un écart jusqu'à 541 ms (D0). |
 | Enregistrement | Caméra **sans micro** (`audio: false`). | Sur iOS, capter le micro baisse le volume des autres sons (bug WebKit 236219, encore ouvert). La musique est rejouée en phase à la relecture. |

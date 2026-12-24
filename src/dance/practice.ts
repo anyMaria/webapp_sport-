@@ -52,12 +52,13 @@ export type PracticeEvent =
   | { type: 'SET_CHAIN'; on: boolean }
   | { type: 'SET_SHUFFLE'; on: boolean }
   | { type: 'PICK'; ids: string[] }
+  | { type: 'SET_PARTS'; parts: PracticePart[] }
 
 export function initPractice(parts: PracticePart[], partId?: string | null, mode: 'video' | 'music' = 'video'): PracticeState {
   const music = mode === 'music'
   const index = Math.max(0, parts.findIndex((p) => p.id === partId))
   return {
-    status: 'ready', pausedFrom: 'playing', parts, index, picked: music && parts[index] ? [parts[index].id] : null,
+    status: 'ready', pausedFrom: 'playing', parts, index, picked: music ? parts.filter((p) => !partId || p.id === parts[index]?.id).map((p) => p.id) : null,
     chain: false, shuffle: false, rate: 1, gapSec: music ? 0 : 3, climb: DEFAULT_CLIMB, climbOn: false, loops: 0, stepLoops: 0, run: 0,
   }
 }
@@ -76,6 +77,8 @@ export function rangesOf(s: Pick<PracticeState, 'parts' | 'index' | 'chain' | 'p
   }
   return out
 }
+
+const sameParts = (a: PracticePart[], b: PracticePart[]) => a.length === b.length && a.every((p, i) => { const q = b[i]!; return p.id === q.id && p.name === q.name && p.startSec === q.startSec && p.endSec === q.endSec })
 
 export const canNext = (s: PracticeState) => s.index < s.parts.length - 1
 export const canPrev = (s: PracticeState) => s.index > 0
@@ -148,6 +151,14 @@ export function practice(s: PracticeState, e: PracticeEvent): PracticeState {
       const picked = s.parts.filter((p) => e.ids.includes(p.id)).map((p) => p.id)
       // Il reste toujours au moins une partie à jouer.
       return picked.length ? onNewExtract({ ...s, picked, index: s.parts.findIndex((p) => p.id === picked[0]) }) : s
+    }
+    case 'SET_PARTS': {
+      // Passage recoupé pendant l'écoute : on garde les parties choisies qui existent encore, et la lecture continue.
+      if (sameParts(s.parts, e.parts) || !e.parts.length) return s
+      const all = s.parts.every((p) => s.picked?.includes(p.id))
+      const still = e.parts.filter((p) => all || s.picked?.includes(p.id))
+      const picked = (still.length ? still : e.parts.slice(0, 1)).map((p) => p.id)
+      return { ...s, parts: e.parts, picked, index: e.parts.findIndex((p) => p.id === picked[0]), loops: 0, stepLoops: 0, run: s.run + 1 }
     }
     case 'SET_SHUFFLE': {
       const next = { ...s, shuffle: e.on, chain: false }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getVideoFile, onFileAdded } from '../data/opfs'
 import { MusicPlayer } from './musicPlayer'
-import { practice, type PracticeState, type Range } from './practice'
+import { practice, totalSec, type PracticeState, type Range } from './practice'
 
 /**
  * Fait jouer la musique selon l'état de la répétition. Sans pause entre les boucles, le moteur audio enchaîne tout seul :
@@ -12,6 +12,8 @@ export function useMusic({ path, ranges, st, onLoopEnd }: { path: string | undef
   const [loaded, setLoaded] = useState<{ path: string; error: string | null } | null>(null)
   const ready = !!path && loaded?.path === path && !loaded.error
   const resumeAt = useRef(0)
+  /** L'extrait va changer : d'où repartir dans le nouveau, au lieu du début. */
+  const next = useRef<number | null>(null)
   /** Dernier départ du début déjà pris en compte. */
   const seenRun = useRef(-1)
   const latest = useRef({ st, onLoopEnd })
@@ -44,8 +46,11 @@ export function useMusic({ path, ranges, st, onLoopEnd }: { path: string | undef
     const p = player.current
     if (!p || !ready) return
     const at = p.position()
+    const from = next.current === null ? null : Math.min(next.current, Math.max(0, totalSec(ranges) - 1))
+    next.current = null
     if (!playing) {
       if (at) resumeAt.current = at.offset
+      if (from !== null) { resumeAt.current = from; seenRun.current = run }
       p.stop()
       return
     }
@@ -57,7 +62,7 @@ export function useMusic({ path, ranges, st, onLoopEnd }: { path: string | undef
     if (!same) { p.setExtract(ranges); loadedRanges.current = ranges }
     p.nextRate = practice(latest.current.st, { type: 'LOOP_END' }).rate
     p.loop = latest.current.st.gapSec === 0
-    p.play(fresh ? 0 : at?.offset ?? resumeAt.current, rate)
+    p.play(from ?? (fresh ? 0 : at?.offset ?? resumeAt.current), rate)
   }, [playing, ready, run, rate, ranges])
 
   useEffect(() => {
@@ -84,9 +89,10 @@ export function useMusic({ path, ranges, st, onLoopEnd }: { path: string | undef
     seenRun.current = latest.current.st.run
     if (p?.position()) p.play(offset, latest.current.st.rate)
   }, [])
+  const startNext = useCallback((offset: number) => { next.current = Math.max(0, offset) }, [])
   const position = useCallback(() => player.current?.position() ?? null, [])
   const unlock = useCallback(() => player.current?.unlock(), [])
   const offset = useCallback(() => player.current?.position()?.offset ?? (seenRun.current === latest.current.st.run ? resumeAt.current : 0), [])
 
-  return { ready, error: path && loaded?.path === path ? loaded.error : null, position, offset, seek, unlock }
+  return { ready, error: path && loaded?.path === path ? loaded.error : null, position, offset, seek, startNext, unlock }
 }

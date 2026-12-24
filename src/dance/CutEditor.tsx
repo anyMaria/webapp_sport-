@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRightFromLine, ArrowRightToLine, Check, ChevronLeft, FastForward, Pause, Play, Rewind, RotateCcw, Scissors, Trash2 } from 'lucide-react'
+import { Check, ChevronLeft, FastForward, Pause, Play, Rewind, RotateCcw, Scissors, Trash2 } from 'lucide-react'
 import {
   defaultName, durationOf, fillGaps, formatTime, keptSegments, mergeWithNext, MIN_SEGMENT_SEC, moveBoundary, renumber, splitAt, wholeVideo, type Segment,
 } from '../import/segments'
@@ -10,7 +10,6 @@ import { Switch } from '../ui/Switch'
 import { plainName, SONG_NAME, VIDEO_NAME } from './names'
 import { MissingFile } from '../sync/FileState'
 import { useOpfsUrl } from '../video/useOpfsUrl'
-import { cropAt, keptRange } from './crop'
 import { nearestOne, type Beat } from './tempo'
 import s from '../app/app.module.css'
 import c from '../import/import.module.css'
@@ -58,8 +57,6 @@ export function CutEditor({ item, back, backLabel = 'Retour à la choré', save:
   const pendingSeek = useRef<number | null>(null)
   const movedAt = useRef(0)
   const dirty = useRef(false)
-  /** « Écouter le passage » : où s'arrêter tout seul. */
-  const stopAt = useRef<number | null>(null)
 
   /** Seul chemin pour modifier le découpage : marque le changement à enregistrer. */
   const change = (next: Segment[]) => { dirty.current = true; segsRef.current = next; setSegs(next) }
@@ -87,7 +84,6 @@ export function CutEditor({ item, back, backLabel = 'Retour à la choré', save:
       if (!v || (v.paused && nowMs() - movedAt.current < 600)) return
       setPos(v.currentTime)
       if (v.paused) return
-      if (stopAt.current !== null && !v.seeking && v.currentTime >= stopAt.current) { stopAt.current = null; v.pause() }
       const host = segsRef.current.find((x) => v.currentTime >= x.startSec && v.currentTime < x.endSec)
       if (host) setSelId(host.id)
     }, 100)
@@ -95,7 +91,6 @@ export function CutEditor({ item, back, backLabel = 'Retour à la choré', save:
   }, [])
 
   const moveVideo = (t: number) => {
-    stopAt.current = null
     setPos(t)
     movedAt.current = nowMs()
     const v = el.current
@@ -112,7 +107,6 @@ export function CutEditor({ item, back, backLabel = 'Retour à la choré', save:
   const now = () => el.current?.currentTime ?? pos
   const pause = () => el.current?.pause()
   const togglePlay = () => {
-    stopAt.current = null
     const v = el.current
     if (!v) return
     if (v.paused) void v.play().catch(() => undefined)
@@ -131,15 +125,6 @@ export function CutEditor({ item, back, backLabel = 'Retour à la choré', save:
     change(next)
     setSelId(next[i + 1]!.id)
     setCutSel(i)
-  }
-  /** Musique : garder seulement un passage, en deux touches. */
-  const crop = (edge: 'start' | 'end') => {
-    stopAt.current = null
-    const next = cropAt(segs, edge, now(), duration)
-    setMsg(null)
-    setCutSel(null)
-    change(next)
-    setSelId(next.find((x) => x.kept)!.id)
   }
   const moveCut = (index: number, t: number) => {
     const a = segsRef.current[index]
@@ -184,8 +169,6 @@ export function CutEditor({ item, back, backLabel = 'Retour à la choré', save:
     onSeeked: (e: SyntheticEvent<HTMLMediaElement>) => { const t = pendingSeek.current; if (t !== null) { pendingSeek.current = null; e.currentTarget.currentTime = t } },
   }
   const kept = keptSegments(segs).length
-  const range = music ? keptRange(segs) : null
-  const cropped = !!range && (range.startSec > 0 || range.endSec < duration - 0.05)
   const sel = segs.find((x) => x.id === selId)
   const cutSeg = cutSel !== null && segs[cutSel + 1] ? segs[cutSel] : undefined
 
@@ -195,7 +178,7 @@ export function CutEditor({ item, back, backLabel = 'Retour à la choré', save:
         <div className={c.topTitle}>
           <IconButton label={backLabel} onClick={() => nav(back)}><ChevronLeft size={24} aria-hidden="true" /></IconButton>
           <div style={{ minWidth: 0 }}>
-            <h1 style={{ fontSize: 26 }}>{music ? 'Couper la chanson' : 'Découper en parties'}</h1>
+            <h1 style={{ fontSize: 26 }}>{music ? 'Parties de la chanson' : 'Découper en parties'}</h1>
             <p className={s.sub}>{plainName(item.title, music ? SONG_NAME : VIDEO_NAME)} · {formatTime(duration)}</p>
           </div>
         </div>
@@ -229,26 +212,14 @@ export function CutEditor({ item, back, backLabel = 'Retour à la choré', save:
                 <Button variant="danger" onClick={() => removeCut(cutSel)}><Trash2 size={18} aria-hidden="true" />Retirer la coupe</Button>
               </div>
             ) : segs.length <= 1 ? (
-              <p className={c.tlHint}>{music ? 'Lance la chanson. Quand le passage que tu danses commence, touche « Commence ici ». Quand il se termine, touche « Finit ici ».' : 'Lance la lecture et touche « Couper ici » à chaque nouveau passage. Chaque coupe devient un trait sur la frise : attrape-le pour l’ajuster.'}</p>
+              <p className={c.tlHint}>Lance la lecture et touche « Couper ici » à chaque nouveau passage. Chaque coupe devient un trait sur la frise : attrape-le pour l'ajuster.</p>
             ) : null}
           </Timeline>
         </div>
 
         <div className={c.side}>
-          {music && (
-            <div className={c.card} role="group" aria-label="Garder un passage">
-              <strong>Garder un passage</strong>
-              <div className={[d.two, d.cropFloat].join(' ')}>
-                <Button variant="primary" className={d.crop} disabled={!url} onClick={() => crop('start')}><ArrowRightFromLine size={22} aria-hidden="true" />Commence ici</Button>
-                <Button variant="primary" className={d.crop} disabled={!url} onClick={() => crop('end')}><ArrowRightToLine size={22} aria-hidden="true" />Finit ici</Button>
-              </div>
-              <span className={s.sub} role="status">{cropped ? `Gardé : de ${clock(range.startSec)} à ${clock(range.endSec)}. Le reste ne sera pas joué.` : 'Pour l’instant, toute la chanson est gardée.'}</span>
-              {cropped && <Button onClick={() => { seekTo(range.startSec); stopAt.current = range.endSec; void el.current?.play().catch(() => undefined) }}><Play size={20} aria-hidden="true" />Écouter le passage</Button>}
-            </div>
-          )}
           <div className={c.card}>
-            {music && <span className={s.sub}>Pour répéter le couplet et le refrain séparément, coupe entre les deux.</span>}
-            <Button variant={music ? 'secondary' : 'primary'} className={[c.cut, music ? '' : d.cutFloat].join(' ')} disabled={!url} onClick={cutHere}><Scissors size={22} aria-hidden="true" />{music ? 'Séparer en deux ici' : 'Couper ici'} · {clock(pos)}</Button>
+            <Button variant="primary" className={[c.cut, d.cutFloat].join(' ')} disabled={!url} onClick={cutHere}><Scissors size={22} aria-hidden="true" />Couper ici · {clock(pos)}</Button>
             {item.beat && <div className={d.line}><span>Couper pile sur un « 1 »</span><Switch label="Couper pile sur un 1" on={snap} onChange={setSnap} /></div>}
             {msg && <p role="alert" className={[s.msg, s.msgErr].join(' ')}>{msg}</p>}
             {sel && (

@@ -51,13 +51,7 @@ export function parseYouTubeId(input: string): string | null {
 
 export const youtubeThumb = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`
 
-/** 101 et 150 : la maison de disques ou le créateur n'autorise la lecture que sur YouTube. */
-const errorText = (code: number) => code === 101 || code === 150
-  ? "Cette vidéo ne se lit que sur YouTube : son propriétaire n'autorise pas les autres apps. Essaie une autre version de la chanson."
-  : code === 100 ? "Cette vidéo n'existe plus, ou elle est privée." : `YouTube ne peut pas lire cette vidéo (code ${code}).`
-
-/** `sound` : ne démarre pas coupé. `onError` : prévenu aussi après l'ouverture, car YouTube refuse souvent une vidéo à ce moment-là. */
-export async function createYTPlayer(host: HTMLElement, videoId: string, startSec = 0, { sound = false, onError, timeoutMs = 12000 }: { sound?: boolean; onError?: (message: string) => void; timeoutMs?: number } = {}): Promise<YTPlayer> {
+export async function createYTPlayer(host: HTMLElement, videoId: string, startSec = 0, timeoutMs = 12000): Promise<YTPlayer> {
   const YT = await loadYT()
   host.replaceChildren()
   const mount = document.createElement('div')
@@ -68,10 +62,10 @@ export async function createYTPlayer(host: HTMLElement, videoId: string, startSe
       videoId,
       width: '100%',
       height: '100%',
-      playerVars: { playsinline: 1, mute: sound ? 0 : 1, controls: 1, rel: 0, start: Math.floor(startSec) },
+      playerVars: { playsinline: 1, mute: 1, controls: 1, rel: 0, start: Math.floor(startSec) },
       events: {
-        onReady: () => { window.clearTimeout(timer); if (!sound) player.mute(); resolve(player) },
-        onError: (e) => { window.clearTimeout(timer); reject(new Error(errorText(e.data))); onError?.(errorText(e.data)) },
+        onReady: () => { window.clearTimeout(timer); player.mute(); resolve(player) },
+        onError: (e) => { window.clearTimeout(timer); reject(new Error(`YouTube ne peut pas lire cette vidéo (code ${e.data}).`)) },
       },
     })
   })

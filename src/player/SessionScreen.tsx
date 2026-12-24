@@ -138,8 +138,8 @@ function Player({ plan, startedAtIso }: { plan: Plan; startedAtIso: string }) {
   }
 
   const start = async () => {
-    await unlockAudio()
     setAudioSession(mode)
+    await unlockAudio()
     send({ type: 'START', now: now() })
   }
 
@@ -148,7 +148,13 @@ function Player({ plan, startedAtIso }: { plan: Plan; startedAtIso: string }) {
   const item = plan.items[cur]
   const nextItem = plan.items[cur + 1]
   const paused = phase === 'paused' || phase === 'ready'
-  const toggle = () => send(phase === 'paused' ? { type: 'RESUME', now: now() } : { type: 'PAUSE', now: now() })
+  const toggle = () => {
+    if (phase !== 'paused') { send({ type: 'PAUSE', now: now() }); return }
+    // Au retour d'une autre app (pour lancer sa musique), iOS a pu couper nos bips : on les rouvre dans la touche, sans prendre la main.
+    setAudioSession(mode)
+    void unlockAudio()
+    send({ type: 'RESUME', now: now() })
+  }
 
   const askQuit = () => { if (phase === 'exercise' || phase === 'transition') send({ type: 'PAUSE', now: now() }); setConfirmQuit(true) }
 
@@ -344,7 +350,7 @@ function Player({ plan, startedAtIso }: { plan: Plan; startedAtIso: string }) {
               <button key={m.id} className={[s.mode, mode === m.id ? s.modeOn : ''].join(' ')} aria-pressed={mode === m.id} onClick={() => toggleMode(m.id)}>{m.label}</button>
             ))}
           </div>
-          {mode === 'video' && <p className={s.hint}>iOS va probablement mettre Spotify en pause avec le son de la vidéo.</p>}
+          {mode === 'video' && <p className={s.hint}>Le son de la vidéo arrête la musique de tes autres apps. Pour la garder, touche « Ma musique », puis relance-la.</p>}
         </div>
       </aside>
     </div>

@@ -9,7 +9,7 @@ export const SYNCED = ['sources', 'exercises', 'workouts', 'activities', 'sessio
 type Synced = (typeof SYNCED)[number]
 const KEY_FIELD: Partial<Record<Synced, string>> = { stickerUnlocks: 'stickerId', jokerUses: 'monthKey' }
 /** Réglages propres à un appareil : chacun garde les siens. */
-const LOCAL_FIELDS: Partial<Record<Synced, string[]>> = { settings: ['voiceName'] }
+const LOCAL_FIELDS: Partial<Record<Synced, string[]>> = { settings: ['voiceName', 'audioMode'] }
 
 export interface SyncMeta { key: string; t: number; d: 0 | 1; hash: string }
 

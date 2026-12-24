@@ -9,6 +9,7 @@ import { useWakeLock } from '../player/useWakeLock'
 import { Button, IconButton } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Renamable } from '../ui/NameField'
+import { setAudioSession } from '../audio/beep'
 import { createYTPlayer, fetchYouTubeInfo, parseYouTubeId, type YTPlayer } from '../video/youtube'
 import { onPausePlayers, useDancing } from './clock'
 import { Speeds } from './Speeds'
@@ -93,6 +94,7 @@ function Player({ choreoId, song }: { choreoId: string; song: TubeSong }) {
   useEffect(() => {
     if (!host.current) return
     let alive = true
+    setAudioSession('video')
     createYTPlayer(host.current, videoId, latest.current.passage.startSec, { sound: true, onError: (m) => { if (alive) setError(m) } })
       .then((p) => {
         if (!alive) { p.destroy(); return }

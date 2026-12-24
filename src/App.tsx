@@ -1,4 +1,6 @@
-import { Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
+import { setAudioSession } from './audio/beep'
 import { Lab } from './lab/Lab'
 import { DanceLab } from './lab/dance/DanceLab'
 import { Home } from './screens/Home'
@@ -25,6 +27,10 @@ import { Listen, Practice } from './dance/Practice'
 import { SessionScreen } from './player/SessionScreen'
 
 export function App() {
+  const { pathname } = useLocation()
+  const place = pathname.startsWith('/seance/') ? 'session' : pathname.startsWith('/danse') ? 'dance' : 'other'
+  // La danse prend la main sur le son de l'iPad. En sortant, on la rend : sinon une séance coupe la musique d'une autre app.
+  useEffect(() => { if (place !== 'dance') setAudioSession(place === 'session' ? 'music' : 'auto') }, [place])
   return (
     <>
       <Routes>

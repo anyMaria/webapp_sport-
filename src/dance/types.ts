@@ -8,6 +8,19 @@ export interface Choreo {
   teacher?: string
   createdAt: string
   lastPracticedAt?: string
+  /** Chansons jouées dans le lecteur YouTube : des liens, jamais de fichier. */
+  tubeSongs?: TubeSong[]
+}
+
+export interface TubeSong {
+  id: string
+  /** Identifiant YouTube. */
+  videoId: string
+  title: string
+  /** Passage à répéter. Absents : la chanson entière. */
+  startSec?: number
+  endSec?: number
+  rate?: number
 }
 
 export interface DanceVideo {

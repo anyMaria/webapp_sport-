@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, Check, Film, Music, Pencil, Play, Star, Plus, Scissors, Trash2 } from 'lucide-react'
+import { Camera, Check, Film, Link2, Music, Pencil, Play, Star, Plus, Scissors, Trash2 } from 'lucide-react'
 import { Screen } from '../app/Screen'
 import { db } from '../data/db'
 import { canStoreFiles, formatBytes } from '../data/opfs'
@@ -17,6 +17,7 @@ import { openChoreo, useSync } from '../sync/engine'
 import { FileState, useEverywhere } from '../sync/FileState'
 import { SyncNotice } from '../sync/SyncNotice'
 import { WorkoutCard } from './Workout'
+import { deleteTubeSong, passageOf, isCropped, updateTubeSong } from './tube'
 import { deleteTake, extraTakes, KEEP_TAKES, MARK_LABEL, setMarkState, takeName } from './takes'
 import s from '../app/app.module.css'
 import ui from '../ui/ui.module.css'
@@ -56,6 +57,8 @@ export function ChoreoScreen() {
 
   if (!data) return null
   const { choreo, videos, tracks, clips, parts, takes, marks } = data
+  const songs = choreo?.tubeSongs ?? []
+  const tubeUrl = (id?: string) => `/danse/youtube/${choreoId}${id ? `/${id}` : ''}`
   const open = marks.filter((m) => m.state === 'open')
   const fixed = marks.filter((m) => m.state === 'fixed')
   const extra = extraTakes(takes)
@@ -93,7 +96,7 @@ export function ChoreoScreen() {
   const saveField = (field: 'title' | 'teacher', value: string) => {
     const v = value.trim()
     if (field === 'title' && !v) return
-    void db.choreos.update(choreoId, { [field]: v || undefined })
+    void db.choreos.update(choreoId, field === 'title' ? { title: v } : { teacher: v || undefined })
   }
 
   const renameTake = (id: string, title: string) => void db.takes.update(id, { title: title || undefined })
@@ -135,7 +138,7 @@ export function ChoreoScreen() {
             </div>
           </Card>
         )}
-        {videos.length + tracks.length > 0 && (
+        {videos.length + tracks.length + songs.length > 0 && (
           <Card title="Vidéo et musique">
             <div className={c.list}>
               {videos.map((v) => (
@@ -148,6 +151,12 @@ export function ChoreoScreen() {
                 <div key={t.id} className={c.list}>
                   <div className={c.editRow}><Music size={20} aria-hidden="true" /><NameInput name={songName(t)} label={`Nom de la musique ${songName(t)}`} onSave={(title) => void db.tracks.update(t.id, { title })} />{drop(`Supprimer la musique ${songName(t)}`, t.id)}</div>
                   {asking === t.id && ask('Supprimer cette musique et son découpage ?', () => void deleteTrack(t.id))}
+                </div>
+              ))}
+              {songs.map((t) => (
+                <div key={t.id} className={c.list}>
+                  <div className={c.editRow}><Link2 size={20} aria-hidden="true" /><NameInput name={t.title} label={`Nom de la chanson YouTube ${t.title}`} onSave={(title) => { if (title) void updateTubeSong(choreoId, t.id, { title }) }} />{drop(`Supprimer la chanson YouTube ${t.title}`, t.id)}</div>
+                  {asking === t.id && ask('Supprimer ce lien et son passage ?', () => void deleteTubeSong(choreoId, t.id))}
                 </div>
               ))}
             </div>
@@ -183,6 +192,7 @@ export function ChoreoScreen() {
         {tracks[0]
           ? <Tile icon={<Music size={30} aria-hidden="true" />} title="Musique seule" text="Sans regarder la vidéo" onClick={() => nav(`/danse/ecouter/${tracks[0]!.id}`)} />
           : <Tile icon={<Music size={30} aria-hidden="true" />} title="Ajouter ma musique" text="Un fichier MP3 ou M4A" disabled={!!musicBusy} onClick={() => musicInput.current?.click()} />}
+        {!tracks.length && <Tile icon={<Link2 size={30} aria-hidden="true" />} title="Chanson YouTube" text={songs.length ? 'Répéter un passage' : 'Coller un lien'} onClick={() => nav(tubeUrl(songs[songs.length - 1]?.id))} />}
         {tracks.length > 0 && <Tile icon={<Scissors size={30} aria-hidden="true" />} title="Couper la chanson" text="Garder un passage" onClick={() => nav(`/danse/musique/${tracks[tracks.length - 1]!.id}`)} />}
         {videos.length > 0 && <Tile icon={<Camera size={30} aria-hidden="true" />} title="Me filmer" text="Puis comparer avec le prof" onClick={() => nav(`/danse/filmer/${choreoId}`)} />}
       </div>
@@ -196,7 +206,7 @@ export function ChoreoScreen() {
       {musicBusy && <p role="status" className={s.msg}>Lecture de {musicBusy}…</p>}
       {[...errors, ...musicErrors].map((e) => <p key={e} role="alert" className={[s.msg, s.msgErr].join(' ')}>{e}</p>)}
       <SyncNotice />
-      {videos.length + tracks.length > 0 && <WorkoutCard choreoId={choreoId} />}
+      {videos.length + tracks.length + songs.length > 0 && <WorkoutCard choreoId={choreoId} />}
       {marks.length > 0 && (
         <Card title={open.length ? `À retravailler · ${open.length}` : 'À retravailler'}>
           {open.length === 0 && <p className={s.empty}>Plus rien à reprendre. Filme-toi de nouveau quand tu veux.</p>}
@@ -262,7 +272,7 @@ export function ChoreoScreen() {
         </div>
       )}
 
-      {videos.length + tracks.length > 0 && (
+      {videos.length + tracks.length + songs.length > 0 && (
         <Card title="Vidéo et musique">
           <div className={c.cols}>
             {videos.map((v) => {
@@ -296,10 +306,20 @@ export function ChoreoScreen() {
                 </div>
               )
             })}
+            {songs.map((t) => (
+              <div key={t.id} className={c.video}>
+                <div className={c.videoBody}>
+                  <strong>{t.title}</strong>
+                  <span className={c.meta}>YouTube · {isCropped(t) ? `à partir de ${formatTime(passageOf(t, 0).startSec)}${t.endSec === undefined ? '' : `, jusqu'à ${formatTime(t.endSec)}`}` : 'chanson entière'}</span>
+                  <div className={s.actions}><Button onClick={() => nav(tubeUrl(t.id))}><Play size={18} aria-hidden="true" />Répéter</Button></div>
+                </div>
+              </div>
+            ))}
           </div>
           <div className={s.actions}>
             {videos.length > 0 && <Button disabled={!!busy} onClick={() => input.current?.click()}><Plus size={20} aria-hidden="true" />Ajouter une vidéo</Button>}
             {tracks.length > 0 && <Button disabled={!!musicBusy} onClick={() => musicInput.current?.click()}><Plus size={20} aria-hidden="true" />Ajouter une musique</Button>}
+            <Button onClick={() => nav(tubeUrl())}><Link2 size={20} aria-hidden="true" />Coller un lien YouTube</Button>
           </div>
         </Card>
       )}

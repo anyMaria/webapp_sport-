@@ -69,6 +69,8 @@
 .box { display: flex; flex-direction: column; gap: 8px; padding: 6px 14px; border-radius: var(--radius-m); background: var(--surface); }
 .boxBody { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
 .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.nudge { display: flex; gap: 8px; }
+.nudge .pick { padding: 0 12px; white-space: nowrap; }
 
 /* Me filmer, puis comparer */
 /* Verticale quoi qu'il arrive : l'image remplit sa moitié, et ne dépasse jamais le format 9:16 en hauteur. */
@@ -104,6 +106,8 @@
 .ringFill { stroke: var(--effort); stroke-linecap: round; transition: stroke-dasharray 400ms linear; }
 .chip { flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: var(--touch); padding: 0 14px 0 6px; border: none; border-radius: 26px; background: var(--surface); color: var(--text); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; }
 .reached { position: fixed; z-index: 20; top: max(16px, env(safe-area-inset-top)); left: 16px; width: min(560px, calc(100% - 32px)); display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 14px 14px 20px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 2px var(--effort); }
+/* À côté du lecteur YouTube, jamais dessus. */
+.reachedAside { left: auto; right: 16px; width: 340px; }
 .reached strong { font-family: var(--font-title); font-size: 20px; }
 
 .song { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 8px; border-radius: var(--radius-s); background: var(--surface-2); color: var(--text); text-decoration: none; }
@@ -183,14 +187,19 @@
   .video { padding: 12px; gap: 12px; }
 }
 @media (orientation: portrait), (max-width: 640px) {
+  .reachedAside { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); left: 16px; width: auto; }
   .practice { flex-direction: column; }
   .stage { flex: none; height: 48dvh; }
+  /* YouTube demande au moins 200 px de haut. */
+  .tubeStage { height: max(210px, min(56.25vw, 48dvh)); }
   .panel { width: 100%; flex: 1; min-height: 0; }
 }
 /* Téléphone couché : colonne de commandes plus étroite, la vidéo garde la place. */
 @media (orientation: landscape) and (max-height: 500px) {
   .practice { flex-direction: row; }
+  .reachedAside { top: 8px; bottom: auto; left: auto; right: 8px; width: 284px; }
   .stage { flex: 1; height: auto; }
+  .two .crop { padding: 0 6px; gap: 6px; font-size: 15px; white-space: nowrap; }
   .panel { width: 300px; flex: none; padding: 12px; }
   .fullRow { gap: 8px 12px; }
   .fullRow .roomy { display: none; }
